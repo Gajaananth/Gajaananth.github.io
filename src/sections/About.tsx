@@ -9,7 +9,7 @@ export default function About() {
     <section id="about" className="section">
       <div className="container">
         <div className="about-grid">
-          <RevealOnScroll className="about-copy">
+          <RevealOnScroll className="about-copy glass-panel">
             <span className="heading-tag">About</span>
             <h2>I build real software for real business needs.</h2>
             <p>
