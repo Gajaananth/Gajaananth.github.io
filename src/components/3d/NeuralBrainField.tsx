@@ -435,7 +435,7 @@ const pointVertexShader = `
       : 0.85;
     vTwinkle = twinkle;
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * uBaseSize * uPixelRatio * twinkle * (220.0 / -mvPosition.z);
+    gl_PointSize = aSize * uBaseSize * uPixelRatio * twinkle * (28.0 / -mvPosition.z);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -496,7 +496,7 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
       uTime: { value: 0 },
       uAnimate: { value: reducedMotion ? 0 : 1 },
       uPixelRatio: { value: typeof window !== "undefined" ? Math.min(window.devicePixelRatio, 2) : 1 },
-      uBaseSize: { value: 5.5 },
+      uBaseSize: { value: 1.5 },
     }),
     [reducedMotion],
   );
@@ -506,7 +506,7 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
       uTime: { value: 0 },
       uAnimate: { value: reducedMotion ? 0 : 1 },
       uPixelRatio: { value: typeof window !== "undefined" ? Math.min(window.devicePixelRatio, 2) : 1 },
-      uBaseSize: { value: 3.6 },
+      uBaseSize: { value: 1.3 },
     }),
     [reducedMotion],
   );
@@ -578,9 +578,10 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
             vertexShader={tubeVertexShader}
             fragmentShader={tubeFragmentShader}
             transparent
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            side={THREE.DoubleSide}
+            depthWrite
+            depthTest
+            blending={THREE.NormalBlending}
+            side={THREE.FrontSide}
           />
         </mesh>
 
