@@ -303,11 +303,10 @@ body.cursor-hover .cursor-ring { width: 50px; height: 50px; margin: -25px 0 0 -2
 }
 .global-ambient {
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  opacity: 0.85;
-  background: radial-gradient(circle at 50% 20%, rgba(95, 212, 255, 0.12), transparent 35%),
-    radial-gradient(circle at 80% 25%, rgba(139, 123, 255, 0.1), transparent 28%),
-    radial-gradient(circle at 30% 80%, rgba(214, 107, 255, 0.08), transparent 32%),
-    var(--bg);
+  opacity: 1;
+  background: radial-gradient(circle at 50% 45%, rgba(47, 111, 224, 0.1), transparent 40%),
+    radial-gradient(circle at 38% 55%, rgba(255, 122, 65, 0.06), transparent 32%),
+    #020308;
 }
 .global-ambient canvas {
   display: block; width: 100% !important; height: 100% !important;

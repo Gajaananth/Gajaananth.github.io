@@ -1,6 +1,5 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Sparkles } from "@react-three/drei";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -14,15 +13,28 @@ interface HubSpark {
   scale: number;
   phase: number;
   color: THREE.Color;
+  hot: boolean;
 }
 
-// Brand palette pulled from index.css so the brain reads as part of the
-// site rather than a bolted-on effect: hot magenta/violet core cooling
-// out to cyan at the branch tips.
-const CORE_COLOR = new THREE.Color("#f28bff");
-const MID_COLOR = new THREE.Color("#8b7bff");
-const TIP_COLOR = new THREE.Color("#5fd4ff");
-const SPARK_COLOR = new THREE.Color("#ffd9a0");
+interface DustSample {
+  position: THREE.Vector3;
+  color: THREE.Color;
+}
+
+// Palette matched to the reference neuron-reconstruction render: a cool
+// blue/cyan network blanketing the whole "brain" volume, with two warm
+// orange/red hub clusters where activity is densest, and a soft green
+// hand-off zone between the two.
+const HOT_CORE = new THREE.Color("#ff5a2e");
+const HOT_MID = new THREE.Color("#ff9a4d");
+const COOL_CORE = new THREE.Color("#2f6fe0");
+const COOL_MID = new THREE.Color("#3f9ee8");
+const CYAN_TIP = new THREE.Color("#7fe0ff");
+const GREEN_TIP = new THREE.Color("#5fe6b0");
+const HUB_HOT_GLOW = new THREE.Color("#ffb168");
+const HUB_COOL_GLOW = new THREE.Color("#bfe9ff");
+const STAR_WHITE = new THREE.Color("#eaf4ff");
+const STAR_BLUE = new THREE.Color("#8fd0ff");
 
 /**
  * Builds a single organic curve between two points, bowing the midsection
@@ -40,8 +52,6 @@ function buildOrganicPoints(
   for (let i = 1; i < segments; i++) {
     const t = i / segments;
     const base = start.clone().lerp(end, t);
-    // Rotate the offset direction gradually so branches curve rather than
-    // zig-zag, then fade the displacement to zero at both endpoints.
     seedDir = seedDir
       .clone()
       .add(new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6))
@@ -56,8 +66,7 @@ function buildOrganicPoints(
 
 /**
  * Builds one tapered, vertex-colored tube along a curve. Radius and color
- * both interpolate from start to end so a single branch can read as
- * "thick + hot near the core" fading to "thin + cool at the tip".
+ * both interpolate from start to end.
  */
 function buildTaperedTube(
   curvePoints: THREE.Vector3[],
@@ -132,78 +141,233 @@ function pointInEllipsoid(rx: number, ry: number, rz: number, bias: number): THR
   return new THREE.Vector3(dir.x * rx * r, dir.y * ry * r, dir.z * rz * r);
 }
 
+/**
+ * Grows one branch (with optional nested children) from a start point,
+ * pushing tapered tube geometry into `tubeGeometries` and recording a
+ * handful of points along the way as star-dust sample locations.
+ */
+function growBranch(
+  start: THREE.Vector3,
+  colorStart: THREE.Color,
+  colorEnd: THREE.Color,
+  radiusStart: number,
+  radiusEnd: number,
+  reach: [number, number],
+  segments: number,
+  jitter: number,
+  tubularSegments: number,
+  radialSegments: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  tubeGeometries: THREE.BufferGeometry[],
+  dustSamples: DustSample[],
+  seedRef: { n: number },
+  depth: number,
+  maxDepth: number,
+  childChance: number,
+  childrenPerBranch: number,
+) {
+  const target = pointOnEllipsoid(rx, ry, rz);
+  const [minReach, maxReach] = reach;
+  const reachAmt = minReach + Math.random() * (maxReach - minReach);
+  const end = start.clone().lerp(target, reachAmt);
+  const points = buildOrganicPoints(start, end, segments, jitter);
+  const seed = (seedRef.n += 1) * 0.37;
+
+  tubeGeometries.push(
+    buildTaperedTube(points, tubularSegments, radialSegments, radiusStart, radiusEnd, colorStart, colorEnd, seed),
+  );
+
+  // Sample a couple of interior points as star-dust locations, biased to
+  // the outer half of the branch (mirrors the little white flecks that sit
+  // along the neuron traces in the reference image).
+  const dustCount = depth === 0 ? 2 : 1;
+  for (let d = 0; d < dustCount; d++) {
+    const idx = Math.min(points.length - 2, Math.floor(points.length * (0.55 + Math.random() * 0.4)));
+    dustSamples.push({ position: points[idx].clone(), color: colorEnd.clone() });
+  }
+
+  if (depth >= maxDepth) return;
+
+  for (let c = 0; c < childrenPerBranch; c++) {
+    if (Math.random() > childChance) continue;
+    const branchStart = points[1 + Math.floor(Math.random() * (points.length - 2))];
+    const nextColorEnd = Math.random() < 0.35 ? GREEN_TIP : colorEnd;
+    growBranch(
+      branchStart,
+      colorEnd,
+      nextColorEnd,
+      radiusStart * 0.42,
+      radiusEnd * 0.5,
+      [0.55, 0.9],
+      Math.max(3, segments - 1),
+      jitter * 0.62,
+      Math.max(6, tubularSegments - 6),
+      Math.max(3, radialSegments - 1),
+      rx,
+      ry,
+      rz,
+      tubeGeometries,
+      dustSamples,
+      seedRef,
+      depth + 1,
+      maxDepth,
+      childChance * 0.55,
+      childrenPerBranch,
+    );
+  }
+}
+
 function buildBrainGeometry(density: "high" | "low") {
   const isLow = density === "low";
-  const rx = 5.6;
-  const ry = 4.4;
-  const rz = 4.4;
+  const rx = 5.9;
+  const ry = 4.6;
+  const rz = 4.55;
 
-  const hubCount = isLow ? 5 : 9;
-  const primaryPerHub = isLow ? 4 : 7;
-  const childrenPerPrimary = isLow ? 1 : 2;
-  const tubularSegments = isLow ? 12 : 22;
+  // Denser hub coverage across the whole ellipsoid so the network reads as
+  // a full, fuzzy "wire ball" rather than a handful of isolated spokes,
+  // matching the reference neuron-reconstruction render.
+  const hotHubCount = 2;
+  const coolHubCount = isLow ? 5 : 11;
+  const primaryPerHot = isLow ? 4 : 8;
+  const primaryPerCool = isLow ? 3 : 6;
+  const childrenPerPrimary = isLow ? 2 : 4;
+  const maxDepth = isLow ? 1 : 3;
+  const tubularSegments = isLow ? 12 : 18;
   const radialSegments = isLow ? 3 : 5;
 
   const tubeGeometries: THREE.BufferGeometry[] = [];
+  const dustSamples: DustSample[] = [];
   const hubSparks: HubSpark[] = [];
-  let seedCounter = 0;
+  const seedRef = { n: 0 };
 
-  for (let h = 0; h < hubCount; h++) {
-    const hub = pointInEllipsoid(rx * 0.55, ry * 0.55, rz * 0.55, 1.6);
+  // Two asymmetric "hot" activity clusters, offset from center like the
+  // reference render, connected outward into the cooler blue canopy.
+  const hotAnchors = [
+    new THREE.Vector3(-rx * 0.3, -ry * 0.2, rz * 0.16),
+    new THREE.Vector3(rx * 0.16, ry * 0.08, -rz * 0.08),
+  ];
+
+  for (let h = 0; h < hotHubCount; h++) {
+    const jitterVec = new THREE.Vector3(
+      (Math.random() - 0.5) * rx * 0.2,
+      (Math.random() - 0.5) * ry * 0.2,
+      (Math.random() - 0.5) * rz * 0.2,
+    );
+    const hub = hotAnchors[h].clone().add(jitterVec);
     hubSparks.push({
       position: hub,
-      scale: 0.09 + Math.random() * 0.07,
+      scale: 0.17 + Math.random() * 0.08,
       phase: Math.random() * Math.PI * 2,
-      color: SPARK_COLOR,
+      color: HUB_HOT_GLOW,
+      hot: true,
     });
 
-    for (let p = 0; p < primaryPerHub; p++) {
-      const surfaceTarget = pointOnEllipsoid(rx, ry, rz);
-      const midReach = 0.55 + Math.random() * 0.35;
-      const primaryEnd = hub.clone().lerp(surfaceTarget, midReach);
-      const primaryPoints = buildOrganicPoints(hub, primaryEnd, 4, 0.9 + Math.random() * 0.6);
-      const primarySeed = (seedCounter += 1) * 0.37;
-      tubeGeometries.push(
-        buildTaperedTube(
-          primaryPoints,
-          tubularSegments,
-          radialSegments,
-          0.045 + Math.random() * 0.02,
-          0.008,
-          CORE_COLOR,
-          MID_COLOR,
-          primarySeed,
-        ),
+    for (let p = 0; p < primaryPerHot; p++) {
+      growBranch(
+        hub,
+        HOT_CORE,
+        Math.random() < 0.5 ? HOT_MID : COOL_MID,
+        0.05 + Math.random() * 0.018,
+        0.008,
+        [0.6, 0.98],
+        4,
+        0.9 + Math.random() * 0.55,
+        tubularSegments,
+        radialSegments,
+        rx,
+        ry,
+        rz,
+        tubeGeometries,
+        dustSamples,
+        seedRef,
+        0,
+        maxDepth,
+        0.88,
+        childrenPerPrimary,
       );
+    }
+  }
 
-      for (let c = 0; c < childrenPerPrimary; c++) {
-        const branchStart = primaryPoints[1 + Math.floor(Math.random() * (primaryPoints.length - 2))];
-        const branchTarget = pointOnEllipsoid(rx, ry, rz);
-        const childEnd = branchStart.clone().lerp(branchTarget, 0.6 + Math.random() * 0.3);
-        const childPoints = buildOrganicPoints(branchStart, childEnd, 3, 0.5 + Math.random() * 0.4);
-        const childSeed = (seedCounter += 1) * 0.37;
-        tubeGeometries.push(
-          buildTaperedTube(
-            childPoints,
-            Math.max(6, tubularSegments - 6),
-            Math.max(3, radialSegments - 1),
-            0.016,
-            0.003,
-            MID_COLOR,
-            TIP_COLOR,
-            childSeed,
-          ),
-        );
-      }
+  for (let h = 0; h < coolHubCount; h++) {
+    const hub = pointInEllipsoid(rx * 0.65, ry * 0.65, rz * 0.65, 1.4);
+    hubSparks.push({
+      position: hub,
+      scale: 0.06 + Math.random() * 0.05,
+      phase: Math.random() * Math.PI * 2,
+      color: HUB_COOL_GLOW,
+      hot: false,
+    });
+
+    for (let p = 0; p < primaryPerCool; p++) {
+      growBranch(
+        hub,
+        COOL_CORE,
+        Math.random() < 0.3 ? GREEN_TIP : CYAN_TIP,
+        0.032 + Math.random() * 0.014,
+        0.006,
+        [0.6, 0.98],
+        4,
+        0.8 + Math.random() * 0.5,
+        tubularSegments,
+        radialSegments,
+        rx,
+        ry,
+        rz,
+        tubeGeometries,
+        dustSamples,
+        seedRef,
+        0,
+        maxDepth,
+        0.8,
+        childrenPerPrimary,
+      );
     }
   }
 
   const merged = mergeGeometries(tubeGeometries, false);
   tubeGeometries.forEach((g) => g.dispose());
-  return { geometry: merged, hubSparks, radii: { rx, ry, rz } };
+  return { geometry: merged, hubSparks, dustSamples, radii: { rx, ry, rz } };
 }
 
-const vertexShader = `
+/** Builds a THREE.Points geometry with size + twinkle-phase attributes. */
+function buildPointCloud(positions: THREE.Vector3[], colors: THREE.Color[], sizeRange: [number, number]) {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const size: number[] = [];
+  const phase: number[] = [];
+  for (let i = 0; i < positions.length; i++) {
+    const p = positions[i];
+    pos.push(p.x, p.y, p.z);
+    const c = colors[i];
+    col.push(c.r, c.g, c.b);
+    size.push(THREE.MathUtils.lerp(sizeRange[0], sizeRange[1], Math.random()));
+    phase.push(Math.random() * Math.PI * 2);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geometry.setAttribute("aSize", new THREE.Float32BufferAttribute(size, 1));
+  geometry.setAttribute("aPhase", new THREE.Float32BufferAttribute(phase, 1));
+  return geometry;
+}
+
+function buildStarfield(count: number, radius: number) {
+  const positions: THREE.Vector3[] = [];
+  const colors: THREE.Color[] = [];
+  for (let i = 0; i < count; i++) {
+    // Spherical shell with soft radial spread so stars read at varied
+    // depths instead of a flat dome.
+    const r = radius * (0.5 + Math.random() * 0.5);
+    const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+    positions.push(dir.multiplyScalar(r));
+    colors.push(Math.random() < 0.8 ? STAR_WHITE : STAR_BLUE);
+  }
+  return buildPointCloud(positions, colors, [0.6, 2.1]);
+}
+
+const tubeVertexShader = `
   attribute vec3 color;
   attribute float aProgress;
   attribute float aSeed;
@@ -224,7 +388,10 @@ const vertexShader = `
   }
 `;
 
-const fragmentShader = `
+// Brighter base + wider fresnel rim so thin fibers stay clearly readable
+// against the black background, closer to the glowing look of the
+// reference render, while still pulsing traveling light along branches.
+const tubeFragmentShader = `
   uniform float uTime;
   uniform float uAnimate;
   uniform vec3 uGlow;
@@ -241,57 +408,137 @@ const fragmentShader = `
     float pulse = 0.0;
     if (uAnimate > 0.5) {
       float wave = fract(vProgress * 2.4 - uTime * 0.32 + vSeed);
-      pulse = smoothstep(0.86, 1.0, wave) * 0.85;
+      pulse = smoothstep(0.86, 1.0, wave) * 0.9;
     }
 
-    vec3 base = vColor * (0.5 + 0.55 * fresnel);
-    vec3 finalColor = base + uGlow * pulse;
-    float alpha = 0.5 + fresnel * 0.35 + pulse * 0.45;
+    vec3 base = vColor * (0.78 + 0.5 * fresnel);
+    vec3 finalColor = base + uGlow * pulse * vColor;
+    float alpha = 0.68 + fresnel * 0.3 + pulse * 0.45;
     gl_FragColor = vec4(finalColor, clamp(alpha, 0.0, 1.0));
   }
 `;
 
+const pointVertexShader = `
+  attribute float aSize;
+  attribute float aPhase;
+  uniform float uTime;
+  uniform float uAnimate;
+  uniform float uPixelRatio;
+  uniform float uBaseSize;
+  varying vec3 vColor;
+  varying float vTwinkle;
+
+  void main() {
+    vColor = color;
+    float twinkle = uAnimate > 0.5
+      ? 0.55 + 0.45 * sin(uTime * (1.1 + fract(aPhase)) + aPhase * 6.2831)
+      : 0.85;
+    vTwinkle = twinkle;
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = aSize * uBaseSize * uPixelRatio * twinkle * (220.0 / -mvPosition.z);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const pointFragmentShader = `
+  varying vec3 vColor;
+  varying float vTwinkle;
+
+  void main() {
+    vec2 c = gl_PointCoord - 0.5;
+    float d = length(c);
+    float core = smoothstep(0.5, 0.0, d);
+    float glow = smoothstep(0.5, 0.15, d) * 0.6;
+    float alpha = clamp(core + glow, 0.0, 1.0) * vTwinkle;
+    gl_FragColor = vec4(vColor, alpha);
+  }
+`;
+
 /**
- * A single animated neural-network "brain": one merged mesh of organic,
- * tapered branches radiating from a handful of glowing hubs, with light
- * pulses continuously traveling outward along the branches. Replaces the
- * previous scattered-shapes ambient field with one clean, cohesive
- * centerpiece, in the spirit of a soft flowing hero background.
+ * A single animated neural-network "brain": a merged mesh of organic,
+ * tapered branches radiating from warm and cool glowing hubs, wrapped in
+ * fine star-dust along the traces and a slow twinkling starfield behind
+ * it — the whole scene rotates and drifts continuously, echoing the
+ * reference neuron-reconstruction / deep-space look.
  */
 export default function NeuralBrainField({ isMobile = false, reducedMotion = false }: NeuralBrainFieldProps) {
-  const group = useRef<THREE.Group>(null);
+  const brainGroup = useRef<THREE.Group>(null);
+  const starGroup = useRef<THREE.Group>(null);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
+  const dustMaterialRef = useRef<THREE.ShaderMaterial>(null);
+  const starMaterialRef = useRef<THREE.ShaderMaterial>(null);
   const sparkRefs = useRef<THREE.Mesh[]>([]);
   const pointer = useRef({ x: 0, y: 0 });
 
-  const { geometry, hubSparks } = useMemo(() => buildBrainGeometry(isMobile ? "low" : "high"), [isMobile]);
+  const { geometry, hubSparks, dustSamples } = useMemo(
+    () => buildBrainGeometry(isMobile ? "low" : "high"),
+    [isMobile],
+  );
 
-  const uniforms = useMemo(
+  const dustGeometry = useMemo(
+    () => buildPointCloud(dustSamples.map((d) => d.position), dustSamples.map(() => STAR_WHITE), [0.75, 1.7]),
+    [dustSamples],
+  );
+
+  const starGeometry = useMemo(() => buildStarfield(isMobile ? 800 : 1900, 34), [isMobile]);
+
+  const tubeUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
       uAnimate: { value: reducedMotion ? 0 : 1 },
-      uGlow: { value: new THREE.Vector3(1, 0.85, 0.6) },
+      uGlow: { value: new THREE.Vector3(1, 0.75, 0.45) },
+    }),
+    [reducedMotion],
+  );
+
+  const dustUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uAnimate: { value: reducedMotion ? 0 : 1 },
+      uPixelRatio: { value: typeof window !== "undefined" ? Math.min(window.devicePixelRatio, 2) : 1 },
+      uBaseSize: { value: 5.5 },
+    }),
+    [reducedMotion],
+  );
+
+  const starUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uAnimate: { value: reducedMotion ? 0 : 1 },
+      uPixelRatio: { value: typeof window !== "undefined" ? Math.min(window.devicePixelRatio, 2) : 1 },
+      uBaseSize: { value: 3.6 },
     }),
     [reducedMotion],
   );
 
   useFrame((state, delta) => {
-    if (materialRef.current) {
-      materialRef.current.uniforms.uTime.value += reducedMotion ? 0 : delta;
+    const dt = reducedMotion ? 0 : delta;
+
+    if (materialRef.current) materialRef.current.uniforms.uTime.value += dt;
+    if (dustMaterialRef.current) dustMaterialRef.current.uniforms.uTime.value += dt;
+    if (starMaterialRef.current) starMaterialRef.current.uniforms.uTime.value += dt;
+
+    if (brainGroup.current && !reducedMotion) {
+      // Slow, continuous rotation with a gentle bob and a subtle tilt
+      // wobble — the "always alive, never static" motion from the Gemini
+      // hero, applied to the brain instead of a gradient blob.
+      brainGroup.current.rotation.y += delta * 0.055;
+      brainGroup.current.rotation.x = 0.15 + Math.sin(state.clock.getElapsedTime() * 0.09) * 0.07;
+      brainGroup.current.position.y = Math.sin(state.clock.getElapsedTime() * 0.16) * 0.18;
+
+      if (!isMobile) {
+        pointer.current.x += (state.pointer.x * 0.4 - pointer.current.x) * 0.04;
+        pointer.current.y += (state.pointer.y * 0.28 - pointer.current.y) * 0.04;
+        brainGroup.current.rotation.y += pointer.current.x * 0.06;
+        brainGroup.current.rotation.x += pointer.current.y * 0.04;
+      }
     }
 
-    if (group.current) {
-      if (!reducedMotion) {
-        group.current.rotation.y += delta * 0.045;
-        group.current.rotation.x = Math.sin(state.clock.getElapsedTime() * 0.08) * 0.06;
-
-        if (!isMobile) {
-          pointer.current.x += (state.pointer.x * 0.35 - pointer.current.x) * 0.04;
-          pointer.current.y += (state.pointer.y * 0.25 - pointer.current.y) * 0.04;
-          group.current.rotation.y += pointer.current.x * 0.06;
-          group.current.rotation.x += pointer.current.y * 0.04;
-        }
-      }
+    if (starGroup.current && !reducedMotion) {
+      // Slower, independent drift so the starfield reads as a distant
+      // backdrop the brain rotates in front of (parallax depth cue).
+      starGroup.current.rotation.y += delta * 0.008;
+      starGroup.current.rotation.x += delta * 0.003;
     }
 
     if (!reducedMotion) {
@@ -299,50 +546,70 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
       sparkRefs.current.forEach((mesh, i) => {
         const spark = hubSparks[i];
         if (!mesh || !spark) return;
-        const pulse = 0.75 + Math.sin(t * 1.4 + spark.phase) * 0.35;
+        const speed = spark.hot ? 1.6 : 1.2;
+        const pulse = 0.75 + Math.sin(t * speed + spark.phase) * (spark.hot ? 0.4 : 0.3);
         mesh.scale.setScalar(spark.scale * pulse);
       });
     }
   });
 
   return (
-    <group ref={group} rotation={[0.15, 0.4, 0]}>
-      <mesh geometry={geometry}>
-        <shaderMaterial
-          ref={materialRef}
-          uniforms={uniforms}
-          vertexShader={vertexShader}
-          fragmentShader={fragmentShader}
-          transparent
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+    <group>
+      <group ref={starGroup}>
+        <points geometry={starGeometry}>
+          <shaderMaterial
+            ref={starMaterialRef}
+            uniforms={starUniforms}
+            vertexShader={pointVertexShader}
+            fragmentShader={pointFragmentShader}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            vertexColors
+          />
+        </points>
+      </group>
 
-      {hubSparks.map((spark, i) => (
-        <mesh
-          key={i}
-          position={spark.position}
-          ref={(el) => {
-            if (el) sparkRefs.current[i] = el;
-          }}
-        >
-          <sphereGeometry args={[spark.scale, 10, 10]} />
-          <meshBasicMaterial color={spark.color} transparent opacity={0.9} toneMapped={false} />
+      <group ref={brainGroup} rotation={[0.15, 0.4, 0]}>
+        <mesh geometry={geometry}>
+          <shaderMaterial
+            ref={materialRef}
+            uniforms={tubeUniforms}
+            vertexShader={tubeVertexShader}
+            fragmentShader={tubeFragmentShader}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            side={THREE.DoubleSide}
+          />
         </mesh>
-      ))}
 
-      {!reducedMotion && (
-        <Sparkles
-          count={isMobile ? 40 : 110}
-          scale={[13, 10, 9]}
-          size={1.6}
-          speed={0.25}
-          color="#a9e2ff"
-          opacity={0.45}
-        />
-      )}
+        <points geometry={dustGeometry}>
+          <shaderMaterial
+            ref={dustMaterialRef}
+            uniforms={dustUniforms}
+            vertexShader={pointVertexShader}
+            fragmentShader={pointFragmentShader}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            vertexColors
+          />
+        </points>
+
+        {hubSparks.map((spark, i) => (
+          <mesh
+            key={i}
+            position={spark.position}
+            ref={(el) => {
+              if (el) sparkRefs.current[i] = el;
+            }}
+          >
+            <sphereGeometry args={[spark.scale, 12, 12]} />
+            <meshBasicMaterial color={spark.color} transparent opacity={0.92} toneMapped={false} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
