@@ -46,6 +46,7 @@ function buildOrganicPoints(
   end: THREE.Vector3,
   segments: number,
   jitter: number,
+  ellipsoid: { rx: number; ry: number; rz: number },
 ): THREE.Vector3[] {
   const points: THREE.Vector3[] = [start.clone()];
   let seedDir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
@@ -58,9 +59,11 @@ function buildOrganicPoints(
       .normalize();
     const envelope = Math.sin(Math.PI * t);
     base.addScaledVector(seedDir, jitter * envelope);
+    clampToEllipsoid(base, ellipsoid.rx, ellipsoid.ry, ellipsoid.rz, 1.16);
     points.push(base);
   }
-  points.push(end.clone());
+  const clampedEnd = clampToEllipsoid(end.clone(), ellipsoid.rx, ellipsoid.ry, ellipsoid.rz, 1.16);
+  points.push(clampedEnd);
   return points;
 }
 
@@ -128,17 +131,149 @@ function buildTaperedTube(
   return geometry;
 }
 
+/**
+ * Evenly distributed points across an ellipsoid surface (golden-angle
+ * "Fibonacci sphere" spacing) so hub coverage has no angular gaps —
+ * random placement with a modest hub count leaves visible empty wedges
+ * between clusters, which is what makes the network read as a spiky
+ * star instead of a continuously filled brain.
+ */
+function fibonacciEllipsoidPoints(count: number, rx: number, ry: number, rz: number): THREE.Vector3[] {
+  const points: THREE.Vector3[] = [];
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < count; i++) {
+    const y = 1 - (i / Math.max(1, count - 1)) * 2;
+    const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
+    const theta = goldenAngle * i;
+    const x = Math.cos(theta) * radiusAtY;
+    const z = Math.sin(theta) * radiusAtY;
+    points.push(new THREE.Vector3(x * rx, y * ry, z * rz));
+  }
+  return points;
+}
+
 /** Random point on the surface of an ellipsoid with the given radii. */
 function pointOnEllipsoid(rx: number, ry: number, rz: number): THREE.Vector3 {
   const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
   return new THREE.Vector3(dir.x * rx, dir.y * ry, dir.z * rz);
 }
 
-/** Random point inside an ellipsoid, biased toward the center. */
-function pointInEllipsoid(rx: number, ry: number, rz: number, bias: number): THREE.Vector3 {
-  const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
-  const r = Math.pow(Math.random(), bias);
-  return new THREE.Vector3(dir.x * rx * r, dir.y * ry * r, dir.z * rz * r);
+/**
+ * Picks a target point that radiates OUTWARD from `from`, rather than a
+ * fully independent random point anywhere on the ellipsoid. Real neuron
+ * traces fan out locally from where they already are; picking a totally
+ * unrelated random point (as the old version did) produces long straight
+ * lines that cross clean through the center of the shape, which is what
+ * reads as a tangled "scribble" instead of a combed, radiating brain.
+ */
+function outwardPoint(from: THREE.Vector3, rx: number, ry: number, rz: number, spread: number): THREE.Vector3 {
+  const nx = from.x / rx;
+  const ny = from.y / ry;
+  const nz = from.z / rz;
+  let dir = new THREE.Vector3(nx, ny, nz);
+  if (dir.lengthSq() < 1e-6) dir = pointOnEllipsoid(1, 1, 1);
+  dir.normalize();
+  const cone = new THREE.Vector3(
+    (Math.random() - 0.5) * spread,
+    (Math.random() - 0.5) * spread,
+    (Math.random() - 0.5) * spread,
+  );
+  dir.add(cone).normalize();
+  return new THREE.Vector3(dir.x * rx, dir.y * ry, dir.z * rz);
+}
+
+/**
+ * Pulls a point back toward the ellipsoid surface if it strayed past the
+ * given margin, keeping the whole structure inside a contained, readable
+ * oval silhouette instead of letting jitter fling occasional spikes far
+ * outside the "brain" shape.
+ */
+function clampToEllipsoid(point: THREE.Vector3, rx: number, ry: number, rz: number, margin: number): THREE.Vector3 {
+  const d = Math.sqrt((point.x / rx) ** 2 + (point.y / ry) ** 2 + (point.z / rz) ** 2);
+  if (d > margin) {
+    const scale = margin / d;
+    point.multiplyScalar(scale);
+  }
+  return point;
+}
+
+/**
+ * Grows one branch (with optional nested children) from a start point,
+ * pushing tapered tube geometry into `tubeGeometries` and recording a
+ * handful of points along the way as star-dust sample locations.
+ */
+function growBranch(
+  start: THREE.Vector3,
+  colorStart: THREE.Color,
+  colorEnd: THREE.Color,
+  radiusStart: number,
+  radiusEnd: number,
+  reach: [number, number],
+  segments: number,
+  jitter: number,
+  tubularSegments: number,
+  radialSegments: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  tubeGeometries: THREE.BufferGeometry[],
+  dustSamples: DustSample[],
+  seedRef: { n: number },
+  depth: number,
+  maxDepth: number,
+  childChance: number,
+  childrenPerBranch: number,
+) {
+  const spread = depth === 0 ? 0.68 : 0.48;
+  const target = outwardPoint(start, rx, ry, rz, spread);
+  const [minReach, maxReach] = reach;
+  const reachAmt = minReach + Math.random() * (maxReach - minReach);
+  const end = start.clone().lerp(target, reachAmt);
+  const points = buildOrganicPoints(start, end, segments, jitter, { rx, ry, rz });
+  const seed = (seedRef.n += 1) * 0.37;
+
+  tubeGeometries.push(
+    buildTaperedTube(points, tubularSegments, radialSegments, radiusStart, radiusEnd, colorStart, colorEnd, seed),
+  );
+
+  // Sample a couple of interior points as star-dust locations, biased to
+  // the outer half of the branch (mirrors the little white flecks that sit
+  // along the neuron traces in the reference image).
+  const dustCount = depth === 0 ? 2 : 1;
+  for (let d = 0; d < dustCount; d++) {
+    const idx = Math.min(points.length - 2, Math.floor(points.length * (0.55 + Math.random() * 0.4)));
+    dustSamples.push({ position: points[idx].clone(), color: colorEnd.clone() });
+  }
+
+  if (depth >= maxDepth) return;
+
+  for (let c = 0; c < childrenPerBranch; c++) {
+    if (Math.random() > childChance) continue;
+    const branchStart = points[1 + Math.floor(Math.random() * (points.length - 2))];
+    const nextColorEnd = Math.random() < 0.35 ? GREEN_TIP : colorEnd;
+    growBranch(
+      branchStart,
+      colorEnd,
+      nextColorEnd,
+      radiusStart * 0.42,
+      radiusEnd * 0.5,
+      [0.65, 1.05],
+      Math.max(3, segments - 1),
+      jitter * 0.5,
+      Math.max(6, tubularSegments - 6),
+      Math.max(3, radialSegments - 1),
+      rx,
+      ry,
+      rz,
+      tubeGeometries,
+      dustSamples,
+      seedRef,
+      depth + 1,
+      maxDepth,
+      childChance * 0.55,
+      childrenPerBranch,
+    );
+  }
 }
 
 /**
@@ -225,17 +360,17 @@ function buildBrainGeometry(density: "high" | "low") {
   const ry = 4.6;
   const rz = 4.55;
 
-  // Denser hub coverage across the whole ellipsoid so the network reads as
-  // a full, fuzzy "wire ball" rather than a handful of isolated spokes,
-  // matching the reference neuron-reconstruction render.
+  // Keep the denser, fuller brain silhouette from the current art direction,
+  // while letting the mobile profile slightly thicken and reduce branch count.
   const hotHubCount = 2;
-  const coolHubCount = isLow ? 5 : 11;
-  const primaryPerHot = isLow ? 4 : 8;
-  const primaryPerCool = isLow ? 3 : 6;
+  const coolHubCount = isLow ? 8 : 11;
+  const primaryPerHot = isLow ? 5 : 8;
+  const primaryPerCool = isLow ? 4 : 6;
   const childrenPerPrimary = isLow ? 2 : 4;
-  const maxDepth = isLow ? 1 : 3;
-  const tubularSegments = isLow ? 12 : 18;
-  const radialSegments = isLow ? 3 : 5;
+  const maxDepth = isLow ? 2 : 3;
+  const tubularSegments = isLow ? 14 : 18;
+  const radialSegments = isLow ? 4 : 5;
+  const radiusMul = isLow ? 1.55 : 1;
 
   const tubeGeometries: THREE.BufferGeometry[] = [];
   const dustSamples: DustSample[] = [];
@@ -269,8 +404,8 @@ function buildBrainGeometry(density: "high" | "low") {
         hub,
         HOT_CORE,
         Math.random() < 0.5 ? HOT_MID : COOL_MID,
-        0.05 + Math.random() * 0.018,
-        0.008,
+        (0.05 + Math.random() * 0.018) * radiusMul,
+        0.008 * radiusMul,
         [0.6, 0.98],
         4,
         0.9 + Math.random() * 0.55,
@@ -290,8 +425,11 @@ function buildBrainGeometry(density: "high" | "low") {
     }
   }
 
+  const coolHubAnchors = fibonacciEllipsoidPoints(coolHubCount, rx, ry, rz);
+
   for (let h = 0; h < coolHubCount; h++) {
-    const hub = pointInEllipsoid(rx * 0.65, ry * 0.65, rz * 0.65, 1.4);
+    const depthFrac = 0.38 + Math.random() * 0.55;
+    const hub = coolHubAnchors[h].clone().multiplyScalar(depthFrac);
     hubSparks.push({
       position: hub,
       scale: 0.06 + Math.random() * 0.05,
@@ -305,8 +443,8 @@ function buildBrainGeometry(density: "high" | "low") {
         hub,
         COOL_CORE,
         Math.random() < 0.3 ? GREEN_TIP : CYAN_TIP,
-        0.032 + Math.random() * 0.014,
-        0.006,
+        (0.032 + Math.random() * 0.014) * radiusMul,
+        0.006 * radiusMul,
         [0.6, 0.98],
         4,
         0.8 + Math.random() * 0.5,
@@ -518,19 +656,25 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
     if (dustMaterialRef.current) dustMaterialRef.current.uniforms.uTime.value += dt;
     if (starMaterialRef.current) starMaterialRef.current.uniforms.uTime.value += dt;
 
-    if (brainGroup.current && !reducedMotion) {
-      // Slow, continuous rotation with a gentle bob and a subtle tilt
-      // wobble — the "always alive, never static" motion from the Gemini
-      // hero, applied to the brain instead of a gradient blob.
-      brainGroup.current.rotation.y += delta * 0.055;
-      brainGroup.current.rotation.x = 0.15 + Math.sin(state.clock.getElapsedTime() * 0.09) * 0.07;
-      brainGroup.current.position.y = Math.sin(state.clock.getElapsedTime() * 0.16) * 0.18;
+    if (brainGroup.current) {
+      const baseY = isMobile ? 3.5 : 0;
 
-      if (!isMobile) {
-        pointer.current.x += (state.pointer.x * 0.4 - pointer.current.x) * 0.04;
-        pointer.current.y += (state.pointer.y * 0.28 - pointer.current.y) * 0.04;
-        brainGroup.current.rotation.y += pointer.current.x * 0.06;
-        brainGroup.current.rotation.x += pointer.current.y * 0.04;
+      if (!reducedMotion) {
+        // Slow, continuous rotation with a gentle bob and a subtle tilt
+        // wobble — the "always alive, never static" motion from the Gemini
+        // hero, applied to the brain instead of a gradient blob.
+        brainGroup.current.rotation.y += delta * 0.055;
+        brainGroup.current.rotation.x = 0.15 + Math.sin(state.clock.getElapsedTime() * 0.09) * 0.07;
+        brainGroup.current.position.y = baseY + Math.sin(state.clock.getElapsedTime() * 0.16) * 0.18;
+
+        if (!isMobile) {
+          pointer.current.x += (state.pointer.x * 0.4 - pointer.current.x) * 0.04;
+          pointer.current.y += (state.pointer.y * 0.28 - pointer.current.y) * 0.04;
+          brainGroup.current.rotation.y += pointer.current.x * 0.06;
+          brainGroup.current.rotation.x += pointer.current.y * 0.04;
+        }
+      } else {
+        brainGroup.current.position.y = baseY;
       }
     }
 
@@ -570,7 +714,7 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
         </points>
       </group>
 
-      <group ref={brainGroup} rotation={[0.15, 0.4, 0]}>
+      <group ref={brainGroup} rotation={[0.15, 0.4, 0]} scale={isMobile ? 0.58 : 1}>
         <mesh geometry={geometry}>
           <shaderMaterial
             ref={materialRef}
