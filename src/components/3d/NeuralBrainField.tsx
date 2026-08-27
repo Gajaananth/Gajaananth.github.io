@@ -278,7 +278,6 @@ function growBranch(
 
 function buildBrainGeometry(density: "high" | "low") {
   const isLow = density === "low";
-<<<<<<< HEAD
   const rx = 5.9;
   const ry = 4.6;
   const rz = 4.55;
@@ -294,28 +293,6 @@ function buildBrainGeometry(density: "high" | "low") {
   const tubularSegments = isLow ? 14 : 18;
   const radialSegments = isLow ? 4 : 5;
   const radiusMul = isLow ? 1.55 : 1;
-=======
-  const rx = 5.15;
-  const ry = 4.85;
-  const rz = 4.7;
-
-  // Denser hub coverage across the whole ellipsoid so the network reads as
-  // a full, fuzzy "wire ball" rather than a handful of isolated spokes,
-  // matching the reference neuron-reconstruction render. Mobile ("low")
-  // keeps branch/hub counts close to desktop so the SHAPE reads the same
-  // on both — the performance saving instead comes from lower per-tube
-  // polygon resolution (tubularSegments/radialSegments), which is far
-  // less visually noticeable than thinning out the structure itself.
-  const hotHubCount = 2;
-  const coolHubCount = isLow ? 14 : 16;
-  const primaryPerHot = isLow ? 7 : 8;
-  const primaryPerCool = isLow ? 6 : 7;
-  const childrenPerPrimary = isLow ? 3 : 4;
-  const maxDepth = isLow ? 3 : 3;
-  const tubularSegments = isLow ? 11 : 18;
-  const radialSegments = isLow ? 3 : 5;
-  const radiusMul = isLow ? 1.25 : 1;
->>>>>>> 279fcf0 (Refine neural brain breathing animation)
 
   const tubeGeometries: THREE.BufferGeometry[] = [];
   const dustSamples: DustSample[] = [];
@@ -325,13 +302,8 @@ function buildBrainGeometry(density: "high" | "low") {
   // Two asymmetric "hot" activity clusters, offset from center like the
   // reference render, connected outward into the cooler blue canopy.
   const hotAnchors = [
-<<<<<<< HEAD
     new THREE.Vector3(-rx * 0.3, -ry * 0.2, rz * 0.16),
     new THREE.Vector3(rx * 0.16, ry * 0.08, -rz * 0.08),
-=======
-    new THREE.Vector3(-rx * 0.16, -ry * 0.14, rz * 0.1),
-    new THREE.Vector3(rx * 0.1, ry * 0.06, -rz * 0.06),
->>>>>>> 279fcf0 (Refine neural brain breathing animation)
   ];
 
   for (let h = 0; h < hotHubCount; h++) {
@@ -356,15 +328,9 @@ function buildBrainGeometry(density: "high" | "low") {
         Math.random() < 0.5 ? HOT_MID : COOL_MID,
         (0.05 + Math.random() * 0.018) * radiusMul,
         0.008 * radiusMul,
-<<<<<<< HEAD
         [0.6, 0.98],
         4,
         0.9 + Math.random() * 0.55,
-=======
-        [0.95, 1.5],
-        5,
-        0.55 + Math.random() * 0.3,
->>>>>>> 279fcf0 (Refine neural brain breathing animation)
         tubularSegments,
         radialSegments,
         rx,
@@ -384,12 +350,6 @@ function buildBrainGeometry(density: "high" | "low") {
   const coolHubAnchors = fibonacciEllipsoidPoints(coolHubCount, rx, ry, rz);
 
   for (let h = 0; h < coolHubCount; h++) {
-<<<<<<< HEAD
-=======
-    // Even angular coverage (no gaps between clusters), with each hub
-    // pulled inward to a random depth so hubs sit at varied radii rather
-    // than all sitting exactly on the outer shell.
->>>>>>> 279fcf0 (Refine neural brain breathing animation)
     const depthFrac = 0.38 + Math.random() * 0.55;
     const hub = coolHubAnchors[h].clone().multiplyScalar(depthFrac);
     hubSparks.push({
@@ -407,15 +367,9 @@ function buildBrainGeometry(density: "high" | "low") {
         Math.random() < 0.3 ? GREEN_TIP : CYAN_TIP,
         (0.032 + Math.random() * 0.014) * radiusMul,
         0.006 * radiusMul,
-<<<<<<< HEAD
         [0.6, 0.98],
         4,
         0.8 + Math.random() * 0.5,
-=======
-        [0.95, 1.5],
-        5,
-        0.45 + Math.random() * 0.28,
->>>>>>> 279fcf0 (Refine neural brain breathing animation)
         tubularSegments,
         radialSegments,
         rx,
@@ -746,11 +700,7 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
         </points>
       </group>
 
-<<<<<<< HEAD
-      <group ref={brainGroup} rotation={[0.15, 0.4, 0]} scale={isMobile ? 0.58 : 1}>
-=======
       <group ref={brainGroup} rotation={[0.15, 0.4, 0]} scale={isMobile ? 0.58 * 1.08 : 1.08}>
->>>>>>> 279fcf0 (Refine neural brain breathing animation)
         <mesh geometry={geometry}>
           <shaderMaterial
             ref={materialRef}
