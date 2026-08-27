@@ -529,11 +529,6 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
   const starMaterialRef = useRef<THREE.ShaderMaterial>(null);
   const sparkRefs = useRef<THREE.Mesh[]>([]);
   const pointer = useRef({ x: 0, y: 0 });
-  // Drives the "gather close, rotate 3 full turns, drift apart wide, repeat"
-  // breathing loop: scale eases between a wide/dispersed state and a close/
-  // assembled state, with exactly 3 rotations counted (not time-based) while
-  // fully gathered so the rotation count stays exact regardless of frame rate.
-  const cycleRef = useRef({ phase: "approach" as "approach" | "rotate" | "retreat", t: 0, spun: 0 });
 
   const { geometry, hubSparks, dustSamples } = useMemo(
     () => buildBrainGeometry(isMobile ? "low" : "high"),
@@ -584,71 +579,13 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
     if (starMaterialRef.current) starMaterialRef.current.uniforms.uTime.value += dt;
 
     if (brainGroup.current) {
-      // On mobile the layout stacks text above the portrait photo, so the
-      // portrait now sits roughly centered instead of off to the side.
-      // Shift the whole brain up so it lives mostly behind the headline
-      // text instead of directly behind (and visually clashing with) the
-      // photo below it.
       const baseY = isMobile ? 3.5 : 0;
-      const baseScale = isMobile ? 0.58 : 1;
 
       if (!reducedMotion) {
-        // Breathing loop: the network eases from spread-wide-apart down
-        // to tightly gathered ("come closer"), holds gathered for exactly
-        // 3 full rotations (counted, not timed, so it's frame-rate
-        // independent), then eases back out wide/separated and repeats.
-        // A uniform scale up/down naturally spreads or pulls together
-        // every branch point since they're all positioned relative to
-        // this group's local origin.
-        const GATHERED_SCALE = 0.62;
-        const SPREAD_SCALE = 1.08;
-        const APPROACH_SECONDS = 2.8;
-        const RETREAT_SECONDS = 2.8;
-        const ROTATE_SPEED = 0.55; // rad/sec while gathered
-        const AMBIENT_ROTATE_SPEED = 0.055; // slow drift while approaching/retreating
-        const THREE_TURNS = Math.PI * 2 * 3;
-
-        const cycle = cycleRef.current;
-        cycle.t += delta;
-
-        let cycleScale = GATHERED_SCALE;
-        if (cycle.phase === "approach") {
-          // Coming closer together: spread -> gathered.
-          const p = Math.min(1, cycle.t / APPROACH_SECONDS);
-          const eased = 0.5 - 0.5 * Math.cos(Math.PI * p);
-          cycleScale = THREE.MathUtils.lerp(SPREAD_SCALE, GATHERED_SCALE, eased);
-          brainGroup.current.rotation.y += delta * AMBIENT_ROTATE_SPEED;
-          if (p >= 1) {
-            cycle.phase = "rotate";
-            cycle.t = 0;
-            cycle.spun = 0;
-          }
-        } else if (cycle.phase === "rotate") {
-          cycleScale = GATHERED_SCALE;
-          const step = delta * ROTATE_SPEED;
-          brainGroup.current.rotation.y += step;
-          cycle.spun += step;
-          if (cycle.spun >= THREE_TURNS) {
-            cycle.phase = "retreat";
-            cycle.t = 0;
-          }
-        } else {
-          // Separating and going wider: gathered -> spread.
-          const p = Math.min(1, cycle.t / RETREAT_SECONDS);
-          const eased = 0.5 - 0.5 * Math.cos(Math.PI * p);
-          cycleScale = THREE.MathUtils.lerp(GATHERED_SCALE, SPREAD_SCALE, eased);
-          brainGroup.current.rotation.y += delta * AMBIENT_ROTATE_SPEED;
-          if (p >= 1) {
-            cycle.phase = "approach";
-            cycle.t = 0;
-          }
-        }
-
-        brainGroup.current.scale.setScalar(baseScale * cycleScale);
-
-        // Gentle bob and tilt wobble — the "always alive, never static"
-        // motion from the Gemini hero, applied to the brain instead of a
-        // gradient blob.
+        // Slow, continuous rotation with a gentle bob and a subtle tilt
+        // wobble — the "always alive, never static" motion from the Gemini
+        // hero, applied to the brain instead of a gradient blob.
+        brainGroup.current.rotation.y += delta * 0.055;
         brainGroup.current.rotation.x = 0.15 + Math.sin(state.clock.getElapsedTime() * 0.09) * 0.07;
         brainGroup.current.position.y = baseY + Math.sin(state.clock.getElapsedTime() * 0.16) * 0.18;
 
@@ -660,7 +597,6 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
         }
       } else {
         brainGroup.current.position.y = baseY;
-        brainGroup.current.scale.setScalar(baseScale);
       }
     }
 
@@ -700,7 +636,7 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
         </points>
       </group>
 
-      <group ref={brainGroup} rotation={[0.15, 0.4, 0]} scale={isMobile ? 0.58 * 1.08 : 1.08}>
+      <group ref={brainGroup} rotation={[0.15, 0.4, 0]} scale={isMobile ? 0.58 : 1}>
         <mesh geometry={geometry}>
           <shaderMaterial
             ref={materialRef}
