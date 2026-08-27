@@ -278,21 +278,26 @@ function growBranch(
 
 function buildBrainGeometry(density: "high" | "low") {
   const isLow = density === "low";
-  const rx = 5.9;
-  const ry = 4.6;
-  const rz = 4.55;
+  const rx = 5.15;
+  const ry = 4.85;
+  const rz = 4.7;
 
-  // Keep the denser, fuller brain silhouette from the current art direction,
-  // while letting the mobile profile slightly thicken and reduce branch count.
+  // Denser hub coverage across the whole ellipsoid so the network reads as
+  // a full, fuzzy "wire ball" rather than a handful of isolated spokes,
+  // matching the reference neuron-reconstruction render. Mobile ("low")
+  // keeps branch/hub counts close to desktop so the SHAPE reads the same
+  // on both — the performance saving instead comes from lower per-tube
+  // polygon resolution (tubularSegments/radialSegments), which is far
+  // less visually noticeable than thinning out the structure itself.
   const hotHubCount = 2;
-  const coolHubCount = isLow ? 8 : 11;
-  const primaryPerHot = isLow ? 5 : 8;
-  const primaryPerCool = isLow ? 4 : 6;
-  const childrenPerPrimary = isLow ? 2 : 4;
-  const maxDepth = isLow ? 2 : 3;
-  const tubularSegments = isLow ? 14 : 18;
-  const radialSegments = isLow ? 4 : 5;
-  const radiusMul = isLow ? 1.55 : 1;
+  const coolHubCount = isLow ? 14 : 16;
+  const primaryPerHot = isLow ? 7 : 8;
+  const primaryPerCool = isLow ? 6 : 7;
+  const childrenPerPrimary = isLow ? 3 : 4;
+  const maxDepth = isLow ? 3 : 3;
+  const tubularSegments = isLow ? 11 : 18;
+  const radialSegments = isLow ? 3 : 5;
+  const radiusMul = isLow ? 1.25 : 1;
 
   const tubeGeometries: THREE.BufferGeometry[] = [];
   const dustSamples: DustSample[] = [];
@@ -302,8 +307,8 @@ function buildBrainGeometry(density: "high" | "low") {
   // Two asymmetric "hot" activity clusters, offset from center like the
   // reference render, connected outward into the cooler blue canopy.
   const hotAnchors = [
-    new THREE.Vector3(-rx * 0.3, -ry * 0.2, rz * 0.16),
-    new THREE.Vector3(rx * 0.16, ry * 0.08, -rz * 0.08),
+    new THREE.Vector3(-rx * 0.16, -ry * 0.14, rz * 0.1),
+    new THREE.Vector3(rx * 0.1, ry * 0.06, -rz * 0.06),
   ];
 
   for (let h = 0; h < hotHubCount; h++) {
@@ -328,9 +333,9 @@ function buildBrainGeometry(density: "high" | "low") {
         Math.random() < 0.5 ? HOT_MID : COOL_MID,
         (0.05 + Math.random() * 0.018) * radiusMul,
         0.008 * radiusMul,
-        [0.6, 0.98],
-        4,
-        0.9 + Math.random() * 0.55,
+        [0.95, 1.5],
+        5,
+        0.55 + Math.random() * 0.3,
         tubularSegments,
         radialSegments,
         rx,
@@ -350,6 +355,9 @@ function buildBrainGeometry(density: "high" | "low") {
   const coolHubAnchors = fibonacciEllipsoidPoints(coolHubCount, rx, ry, rz);
 
   for (let h = 0; h < coolHubCount; h++) {
+    // Even angular coverage (no gaps between clusters), with each hub
+    // pulled inward to a random depth so hubs sit at varied radii rather
+    // than all sitting exactly on the outer shell.
     const depthFrac = 0.38 + Math.random() * 0.55;
     const hub = coolHubAnchors[h].clone().multiplyScalar(depthFrac);
     hubSparks.push({
@@ -367,9 +375,9 @@ function buildBrainGeometry(density: "high" | "low") {
         Math.random() < 0.3 ? GREEN_TIP : CYAN_TIP,
         (0.032 + Math.random() * 0.014) * radiusMul,
         0.006 * radiusMul,
-        [0.6, 0.98],
-        4,
-        0.8 + Math.random() * 0.5,
+        [0.95, 1.5],
+        5,
+        0.45 + Math.random() * 0.28,
         tubularSegments,
         radialSegments,
         rx,
@@ -529,6 +537,11 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
   const starMaterialRef = useRef<THREE.ShaderMaterial>(null);
   const sparkRefs = useRef<THREE.Mesh[]>([]);
   const pointer = useRef({ x: 0, y: 0 });
+  // Drives the "gather close, rotate 3 full turns, drift apart wide, repeat"
+  // breathing loop: scale eases between a wide/dispersed state and a close/
+  // assembled state, with exactly 3 rotations counted (not time-based) while
+  // fully gathered so the rotation count stays exact regardless of frame rate.
+  const cycleRef = useRef({ phase: "approach" as "approach" | "rotate" | "retreat", t: 0, spun: 0 });
 
   const { geometry, hubSparks, dustSamples } = useMemo(
     () => buildBrainGeometry(isMobile ? "low" : "high"),
@@ -579,13 +592,71 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
     if (starMaterialRef.current) starMaterialRef.current.uniforms.uTime.value += dt;
 
     if (brainGroup.current) {
+      // On mobile the layout stacks text above the portrait photo, so the
+      // portrait now sits roughly centered instead of off to the side.
+      // Shift the whole brain up so it lives mostly behind the headline
+      // text instead of directly behind (and visually clashing with) the
+      // photo below it.
       const baseY = isMobile ? 3.5 : 0;
+      const baseScale = isMobile ? 0.58 : 1;
 
       if (!reducedMotion) {
-        // Slow, continuous rotation with a gentle bob and a subtle tilt
-        // wobble — the "always alive, never static" motion from the Gemini
-        // hero, applied to the brain instead of a gradient blob.
-        brainGroup.current.rotation.y += delta * 0.055;
+        // Breathing loop: the network eases from spread-wide-apart down
+        // to tightly gathered ("come closer"), holds gathered for exactly
+        // 3 full rotations (counted, not timed, so it's frame-rate
+        // independent), then eases back out wide/separated and repeats.
+        // A uniform scale up/down naturally spreads or pulls together
+        // every branch point since they're all positioned relative to
+        // this group's local origin.
+        const GATHERED_SCALE = 0.62;
+        const SPREAD_SCALE = 1.08;
+        const APPROACH_SECONDS = 2.8;
+        const RETREAT_SECONDS = 2.8;
+        const ROTATE_SPEED = 0.55; // rad/sec while gathered
+        const AMBIENT_ROTATE_SPEED = 0.055; // slow drift while approaching/retreating
+        const THREE_TURNS = Math.PI * 2 * 3;
+
+        const cycle = cycleRef.current;
+        cycle.t += delta;
+
+        let cycleScale = GATHERED_SCALE;
+        if (cycle.phase === "approach") {
+          // Coming closer together: spread -> gathered.
+          const p = Math.min(1, cycle.t / APPROACH_SECONDS);
+          const eased = 0.5 - 0.5 * Math.cos(Math.PI * p);
+          cycleScale = THREE.MathUtils.lerp(SPREAD_SCALE, GATHERED_SCALE, eased);
+          brainGroup.current.rotation.y += delta * AMBIENT_ROTATE_SPEED;
+          if (p >= 1) {
+            cycle.phase = "rotate";
+            cycle.t = 0;
+            cycle.spun = 0;
+          }
+        } else if (cycle.phase === "rotate") {
+          cycleScale = GATHERED_SCALE;
+          const step = delta * ROTATE_SPEED;
+          brainGroup.current.rotation.y += step;
+          cycle.spun += step;
+          if (cycle.spun >= THREE_TURNS) {
+            cycle.phase = "retreat";
+            cycle.t = 0;
+          }
+        } else {
+          // Separating and going wider: gathered -> spread.
+          const p = Math.min(1, cycle.t / RETREAT_SECONDS);
+          const eased = 0.5 - 0.5 * Math.cos(Math.PI * p);
+          cycleScale = THREE.MathUtils.lerp(GATHERED_SCALE, SPREAD_SCALE, eased);
+          brainGroup.current.rotation.y += delta * AMBIENT_ROTATE_SPEED;
+          if (p >= 1) {
+            cycle.phase = "approach";
+            cycle.t = 0;
+          }
+        }
+
+        brainGroup.current.scale.setScalar(baseScale * cycleScale);
+
+        // Gentle bob and tilt wobble — the "always alive, never static"
+        // motion from the Gemini hero, applied to the brain instead of a
+        // gradient blob.
         brainGroup.current.rotation.x = 0.15 + Math.sin(state.clock.getElapsedTime() * 0.09) * 0.07;
         brainGroup.current.position.y = baseY + Math.sin(state.clock.getElapsedTime() * 0.16) * 0.18;
 
@@ -597,6 +668,7 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
         }
       } else {
         brainGroup.current.position.y = baseY;
+        brainGroup.current.scale.setScalar(baseScale);
       }
     }
 
@@ -636,7 +708,7 @@ export default function NeuralBrainField({ isMobile = false, reducedMotion = fal
         </points>
       </group>
 
-      <group ref={brainGroup} rotation={[0.15, 0.4, 0]} scale={isMobile ? 0.58 : 1}>
+      <group ref={brainGroup} rotation={[0.15, 0.4, 0]} scale={isMobile ? 0.58 * 1.08 : 1.08}>
         <mesh geometry={geometry}>
           <shaderMaterial
             ref={materialRef}
