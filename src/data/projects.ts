@@ -418,7 +418,7 @@ export const projects: Project[] = [
     contribution:
       "Built the storefront and connected product, cart and order flows to the backend.",
     technologies: ["React", "Node.js", "Express", "Supabase"],
-    status: "In Development",
+    status: "Production",
     image: "/assets/projects/cakebloom-hero.jpg",
     github: "https://github.com/Gajaananth/cakebloom",
     demo: "https://cakebloom.vercel.app/",
@@ -449,7 +449,7 @@ export const projects: Project[] = [
     contribution:
       "Built the product presentation and contact experience for a local mushroom business.",
     technologies: ["React", "JavaScript", "Vite", "Framer Motion"],
-    status: "In Development",
+    status: "Production",
     image: "/assets/projects/lanka-mushroom-preview.jpg",
     github: "https://github.com/Gajaananth/lanka_mushroom",
   },
