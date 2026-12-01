@@ -14,6 +14,8 @@ export interface Project {
   image: string;
   github: string;
   demo?: string;
+  relatedRepositories?: { label: string; url: string }[];
+  imageFit?: "contain";
   featured?: boolean;
 }
 
@@ -49,8 +51,116 @@ export const projects: Project[] = [
     status: "Production",
     image: "/assets/gvc-logo.png",
     github: "https://github.com/Gajaananth/GVC_frontend",
+    relatedRepositories: [
+      { label: "Backend source", url: "https://github.com/Gajaananth/GVC_backend" },
+    ],
     demo: "https://gvcgro.vercel.app/",
     featured: true,
+  },
+  {
+    id: "tradiq-zium-growthos",
+    title: "Tradiq Zium GrowthOS",
+    category: "AI Retail Growth Platform",
+    tagline: "A multilingual AI copilot for helping Sri Lankan retailers decide what to promote and how.",
+    description:
+      "A retail growth workspace combining stock-aware product priorities, multilingual campaigns, local SEO tools, and an AI retail strategist.",
+    problem:
+      "Small retailers need practical, localized guidance to promote products, reach customers, and improve their visibility online.",
+    solution:
+      "GrowthOS brings product prioritization, marketing content, local search tools, and AI-guided planning into one workspace.",
+    features: [
+      "Prioritize products using margins, stock levels, and sales velocity",
+      "Create campaign drafts in English, Sinhala, Tamil, Singlish, and Tanglish",
+      "Generate local SEO and Google Business content",
+      "Review and approve generated campaign assets",
+      "Use deterministic recommendations when AI is unavailable",
+    ],
+    architecture: [
+      "Frontend: React + TypeScript + Vite",
+      "Backend: Node.js + Express",
+      "Database: PostgreSQL",
+      "AI: Gemini with validated output and deterministic fallback",
+      "Deployment: Firebase Hosting",
+    ],
+    contribution:
+      "Built the full-stack product experience, including inventory-aware recommendations, campaign tools, and AI-assisted growth workflows.",
+    technologies: ["React", "TypeScript", "Node.js", "Gemini", "Firebase"],
+    status: "Prototype",
+    image: "/assets/projects/growthos-logo.png",
+    imageFit: "contain",
+    github: "https://github.com/Gajaananth/TZGrowthOs",
+    demo: "https://tradiq-zium-growthos.web.app/",
+    featured: true,
+  },
+  {
+    id: "school-finder",
+    title: "Grade 1 School Finder",
+    category: "Education Search Tool",
+    tagline: "A location-based school finder centered on St. Cecilia's Girls' College.",
+    description:
+      "A school search tool for Grade 1 admissions that uses mapped school coordinates and straight-line distance checks.",
+    problem:
+      "Families need a clear way to identify eligible government schools within a defined distance of the reference school.",
+    solution:
+      "A searchable, map-backed school list built from maintained records and real geocoding results.",
+    features: [
+      "Search government school records in Batticaloa",
+      "Filter using available school type and Grade 1 metadata",
+      "Calculate distance from the reference school",
+      "Use live OpenStreetMap results when available",
+      "Keep a source list and report unmatched school records",
+    ],
+    architecture: [
+      "Frontend: React + TypeScript + Vite",
+      "School data: maintained source list with geocoded coordinates",
+      "Live search: OpenStreetMap Overpass API",
+      "Deployment: Vercel",
+    ],
+    contribution:
+      "Built the school-data pipeline and search experience, including coordinate validation and distance-based results.",
+    technologies: ["React", "TypeScript", "Vercel", "OpenStreetMap", "Geocoding"],
+    status: "Prototype",
+    image: "/assets/projects/school-finder-logo.png",
+    imageFit: "contain",
+    github: "https://github.com/Gajaananth/Scl_Finder_TZT",
+    demo: "https://stcgc.vercel.app/",
+    featured: true,
+  },
+  {
+    id: "tzit-education-erp-lms",
+    title: "TZIT Education ERP + LMS",
+    category: "Education Management Platform",
+    tagline: "A unified platform for education administration and online learning.",
+    description:
+      "A full-stack education platform that brings ERP workflows and learning tools together across a React frontend and separate backend.",
+    problem:
+      "Education teams need one place to manage learner records, teaching workflows, and online course activity.",
+    solution:
+      "A web application that combines education management pages with course, assessment, and student learning workflows.",
+    features: [
+      "Student and teacher management",
+      "Attendance and course workflows",
+      "Online exams, grading, and certificates",
+      "Fees, messaging, and reports",
+      "Role-aware application routes",
+    ],
+    architecture: [
+      "Frontend: React + TypeScript + Vite",
+      "Backend: separate TypeScript service",
+      "Source repositories: frontend and backend linked below",
+      "Deployment: Vercel frontend",
+    ],
+    contribution:
+      "Built the education platform as a coordinated frontend and backend project, covering administration and learning workflows.",
+    technologies: ["React", "TypeScript", "Node.js", "Education ERP", "LMS"],
+    status: "Prototype",
+    image: "/assets/projects/tzit-erp-logo.png",
+    imageFit: "contain",
+    github: "https://github.com/Gajaananth/TZT_Frontend",
+    relatedRepositories: [
+      { label: "Backend source", url: "https://github.com/Gajaananth/TZT_LMS_backend" },
+    ],
+    demo: "https://tzt-lms-frontend.vercel.app/",
   },
   {
     id: "selva-nadhanam",
@@ -183,37 +293,5 @@ export const projects: Project[] = [
     status: "Experimental",
     image: "/assets/projects/ZIUM_Companion.png",
     github: "https://github.com/Gajaananth/TRADIQ_ZIUM_TECHS",
-  },
-  {
-    id: "treatooo-hotels",
-    title: "Treatooo Hotels",
-    category: "Hospitality Web Platform",
-    tagline: "A web platform for hotel groups with multiple properties.",
-    description:
-      "A website for presenting multiple hotel properties under one consistent brand. Visitors see availability, book rooms, and learn about each location.",
-    problem:
-      "Hotel groups have multiple properties but no good way to present them together online. Each property needs attention but the brand should feel unified.",
-    solution:
-      "A responsive website that shows all properties clearly, makes booking simple, and keeps the brand consistent across the board.",
-    features: [
-      "Multi property presentation",
-      "Responsive design for all devices",
-      "Consistent brand across locations",
-      "Property focused information",
-      "Ready for booking integration",
-    ],
-    architecture: [
-      "Frontend: React",
-      "Backend: Django ready",
-      "Design: responsive hospitality layout",
-      "Content: multi property structure",
-      "Deployment: production ready build",
-    ],
-    contribution:
-      "I designed and built the website structure, focused on making each property shine while keeping the brand unified.",
-    technologies: ["React", "Django", "Hospitality", "Web Platform"],
-    status: "Prototype",
-    image: "/assets/projects/Treatooo_Hotels_Website.png",
-    github: "https://github.com/Gajaananth",
   },
 ];

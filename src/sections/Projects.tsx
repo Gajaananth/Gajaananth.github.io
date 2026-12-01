@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import RevealOnScroll from "../ui/RevealOnScroll";
 import GlassPanel from "../ui/GlassPanel";
 import { projects, type Project } from "../data/projects";
 
 function ProjectModal({ project, onClose }: { project: Project; onClose: () => void }) {
-  return (
+  return createPortal(
     <div className="project-modal-backdrop" onClick={onClose} role="presentation">
       <div
         className="project-modal glass-panel"
@@ -22,7 +23,7 @@ function ProjectModal({ project, onClose }: { project: Project; onClose: () => v
             src={project.image}
             alt={`${project.title} preview`}
             loading="eager"
-            className={project.id === "karuppu" ? "project-logo-image" : ""}
+            className={project.imageFit === "contain" || project.id === "karuppu" ? "project-logo-image" : ""}
           />
         </div>
 
@@ -73,6 +74,17 @@ function ProjectModal({ project, onClose }: { project: Project; onClose: () => v
             <a className="primary-button" href={project.github} target="_blank" rel="noopener noreferrer">
               View GitHub
             </a>
+            {project.relatedRepositories?.map((repository) => (
+              <a
+                key={repository.url}
+                className="secondary-button"
+                href={repository.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {repository.label}
+              </a>
+            ))}
             {project.demo && (
               <a className="secondary-button" href={project.demo} target="_blank" rel="noopener noreferrer">
                 Live Demo
@@ -81,7 +93,8 @@ function ProjectModal({ project, onClose }: { project: Project; onClose: () => v
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -99,13 +112,13 @@ export default function Projects() {
         <div className="projects-grid">
           {projects.map((project, i) => (
             <RevealOnScroll key={project.id} delay={(i % 3) * 90}>
-              <GlassPanel className={`project-card ${project.featured ? "project-card-featured" : ""} ${project.id === "karuppu" ? "project-card-karuppu" : ""}`}>
+              <GlassPanel className={`project-card ${project.featured ? "project-card-featured" : ""} ${project.id === "karuppu" ? "project-card-karuppu" : ""} ${project.imageFit === "contain" ? "project-card-image-contain" : ""}`}>
                 <div className="project-card-media">
                   <img
                     src={project.image}
                     alt={`${project.title} preview`}
                     loading="lazy"
-                    className={project.id === "karuppu" ? "project-logo-image" : ""}
+                    className={project.imageFit === "contain" || project.id === "karuppu" ? "project-logo-image" : ""}
                   />
                 </div>
                 <div className="project-card-body">
@@ -131,6 +144,11 @@ export default function Projects() {
                     <a href={project.github} className="project-link" target="_blank" rel="noopener noreferrer">
                       GitHub →
                     </a>
+                    {project.demo && (
+                      <a href={project.demo} className="project-link" target="_blank" rel="noopener noreferrer">
+                        Live demo →
+                      </a>
+                    )}
                   </div>
                 </div>
               </GlassPanel>
