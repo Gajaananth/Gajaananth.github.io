@@ -63,11 +63,11 @@ export const projects: Project[] = [
     category: "AI Retail Growth Platform",
     tagline: "A multilingual AI copilot for helping Sri Lankan retailers decide what to promote and how.",
     description:
-      "A retail growth workspace combining stock-aware product priorities, multilingual campaigns, local SEO tools, and an AI retail strategist.",
+      "A retail growth workspace combining stock aware product priorities, multilingual campaigns, local SEO tools, and an AI retail strategist.",
     problem:
       "Small retailers need practical, localized guidance to promote products, reach customers, and improve their visibility online.",
     solution:
-      "GrowthOS brings product prioritization, marketing content, local search tools, and AI-guided planning into one workspace.",
+      "GrowthOS brings product prioritization, marketing content, local search tools, and AI guided planning into one workspace.",
     features: [
       "Prioritize products using margins, stock levels, and sales velocity",
       "Create campaign drafts in English, Sinhala, Tamil, Singlish, and Tanglish",
@@ -83,7 +83,7 @@ export const projects: Project[] = [
       "Deployment: Firebase Hosting",
     ],
     contribution:
-      "Built the full-stack product experience, including inventory-aware recommendations, campaign tools, and AI-assisted growth workflows.",
+      "Built the full stack product experience, including inventory aware recommendations, campaign tools, and AI assisted growth workflows.",
     technologies: ["React", "TypeScript", "Node.js", "Gemini", "Firebase"],
     status: "Prototype",
     image: "/assets/projects/growthos-logo.png",
@@ -96,13 +96,13 @@ export const projects: Project[] = [
     id: "school-finder",
     title: "Grade 1 School Finder",
     category: "Education Search Tool",
-    tagline: "A location-based school finder centered on St. Cecilia's Girls' College.",
+    tagline: "A school search tool used by St. Cecilia's Girls' College for Grade 1 admissions.",
     description:
-      "A school search tool for Grade 1 admissions that uses mapped school coordinates and straight-line distance checks.",
+      "Developed and deployed for St. Cecilia's Girls' College, this tool helps families compare nearby government schools using mapped locations and distance calculations.",
     problem:
       "Families need a clear way to identify eligible government schools within a defined distance of the reference school.",
     solution:
-      "A searchable, map-backed school list built from maintained records and real geocoding results.",
+      "A searchable, map based school list built from maintained records and real geocoding results.",
     features: [
       "Search government school records in Batticaloa",
       "Filter using available school type and Grade 1 metadata",
@@ -117,9 +117,9 @@ export const projects: Project[] = [
       "Deployment: Vercel",
     ],
     contribution:
-      "Built the school-data pipeline and search experience, including coordinate validation and distance-based results.",
+      "Built the school data pipeline and search experience, including coordinate validation and distance based results.",
     technologies: ["React", "TypeScript", "Vercel", "OpenStreetMap", "Geocoding"],
-    status: "Prototype",
+    status: "Production",
     image: "/assets/projects/school-finder-logo.png",
     imageFit: "contain",
     github: "https://github.com/Gajaananth/Scl_Finder_TZT",
@@ -132,7 +132,7 @@ export const projects: Project[] = [
     category: "Education Management Platform",
     tagline: "A unified platform for education administration and online learning.",
     description:
-      "A full-stack education platform that brings ERP workflows and learning tools together across a React frontend and separate backend.",
+      "A full stack education platform that brings ERP workflows and learning tools together across a React frontend and separate backend.",
     problem:
       "Education teams need one place to manage learner records, teaching workflows, and online course activity.",
     solution:
@@ -142,7 +142,7 @@ export const projects: Project[] = [
       "Attendance and course workflows",
       "Online exams, grading, and certificates",
       "Fees, messaging, and reports",
-      "Role-aware application routes",
+      "Role based application routes",
     ],
     architecture: [
       "Frontend: React + TypeScript + Vite",
@@ -293,5 +293,287 @@ export const projects: Project[] = [
     status: "Experimental",
     image: "/assets/projects/ZIUM_Companion.png",
     github: "https://github.com/Gajaananth/TRADIQ_ZIUM_TECHS",
+  },
+  {
+    id: "aurelia-coffee",
+    title: "Aurelia Coffee",
+    category: "Interactive Coffee Storefront",
+    tagline: "A cinematic 3D storefront that brings coffee origins, products and ordering together.",
+    description:
+      "An immersive coffee brand experience with custom 3D scenes, origin stories and a curated product collection.",
+    problem:
+      "Specialty coffee brands need more than a standard product grid to express their craft and the stories behind each origin.",
+    solution:
+      "A visual storefront that guides visitors from coffee origins and tasting notes to the product collection and order flow.",
+    features: [
+      "Interactive 3D coffee scenes",
+      "Coffee origin details and tasting notes",
+      "Curated product collection",
+      "Online order flow",
+    ],
+    architecture: [
+      "Frontend: React + Vite",
+      "3D scenes: custom Three.js components",
+      "Orders: Cloudflare Worker",
+      "Hosting: Firebase",
+    ],
+    contribution:
+      "Built the storefront, custom 3D coffee scenes and order handling flow.",
+    technologies: ["React", "Three.js", "Firebase", "Cloudflare"],
+    status: "In Development",
+    image: "/assets/projects/aurelia-coffee.svg",
+    imageFit: "contain",
+    github: "https://github.com/Gajaananth/aurelia-coffee",
+    demo: "https://aurelia-coffee.vercel.app/",
+  },
+  {
+    id: "acceseries",
+    title: "Acceseries Retail Operations",
+    category: "Retail Operations Platform",
+    tagline: "A store operations app for products, stock, sales, customers and instalments.",
+    description:
+      "A retail operations app backed by Supabase and Cloudflare Workers for managing the daily work of an accessories store.",
+    problem:
+      "Retail teams need product stock, sales, customer balances and instalment payments to stay in sync.",
+    solution:
+      "A connected workspace with product and customer records, stock movement, sales, receipts and payment schedules.",
+    features: [
+      "Product catalog and stock movement",
+      "Cash and instalment sales",
+      "Payment collection, receipts and invoices",
+      "Staff permissions, reports and activity history",
+    ],
+    architecture: [
+      "Frontend: React + Vite + TypeScript",
+      "API: Hono on Cloudflare Workers",
+      "Data: Supabase Auth and PostgreSQL",
+      "Access: Row Level Security",
+    ],
+    contribution:
+      "Built the retail workflows from product and stock management through sales, collections and printed receipts.",
+    technologies: ["React", "TypeScript", "Hono", "Cloudflare", "Supabase"],
+    status: "In Development",
+    image: "/assets/projects/acceseries-logo.svg",
+    imageFit: "contain",
+    github: "https://github.com/Gajaananth/acceseries",
+    demo: "https://acceseries.vercel.app/",
+  },
+  {
+    id: "buyme-supermarket",
+    title: "BuyMe Supermarket",
+    category: "Grocery Delivery Platform",
+    tagline: "A grocery platform for browsing products and ordering from local Batticaloa stores.",
+    description:
+      "A multi store project connecting customer ordering, rider operations, store tools and shared product data for Batticaloa.",
+    problem:
+      "Local grocery orders involve separate product lists, customer requests and delivery coordination.",
+    solution:
+      "A shared platform for shopping across stores, managing products and coordinating customer and rider workflows.",
+    features: [
+      "Store and product browsing",
+      "Customer sign in and order flow",
+      "Rider operations and delivery updates",
+      "Shared catalog and inventory data",
+    ],
+    architecture: [
+      "Customer and rider apps: Flutter",
+      "Store tools: web application",
+      "Shared product and order models",
+      "Deployment: Vercel storefront",
+    ],
+    contribution:
+      "Built a connected grocery experience for customers, stores and delivery operations.",
+    technologies: ["Flutter", "React", "TypeScript", "Grocery"],
+    status: "In Development",
+    image: "/assets/projects/buyme-card.svg",
+    imageFit: "contain",
+    github: "https://github.com/Gajaananth/supermarket",
+    demo: "https://supermarket-admin-web.vercel.app/",
+  },
+  {
+    id: "cakebloom",
+    title: "Cake Bloom",
+    category: "Online Cake Store",
+    tagline: "A cake storefront for browsing collections and placing celebration orders.",
+    description:
+      "A full stack cake shop with a React storefront, an Express API and Supabase services for products and orders.",
+    problem:
+      "Customers need a simple way to explore cake designs and make orders for birthdays, weddings and other events.",
+    solution:
+      "A polished shop experience with product galleries and ordering tools supported by a separate backend.",
+    features: [
+      "Cake and celebration collections",
+      "Product galleries and custom order details",
+      "Cart and checkout flows",
+      "Supabase backed product and order data",
+    ],
+    architecture: [
+      "Frontend: React + Vite",
+      "Backend: Node.js + Express",
+      "Data: Supabase",
+      "Deployment: Vercel",
+    ],
+    contribution:
+      "Built the storefront and connected product, cart and order flows to the backend.",
+    technologies: ["React", "Node.js", "Express", "Supabase"],
+    status: "In Development",
+    image: "/assets/projects/cakebloom-hero.jpg",
+    github: "https://github.com/Gajaananth/cakebloom",
+    demo: "https://cakebloom.vercel.app/",
+  },
+  {
+    id: "mr-travels",
+    title: "MR Travels and Tours",
+    category: "Travel Booking Experience",
+    tagline: "A travel site for private car tours and chauffeur guided trips across Sri Lanka.",
+    description:
+      "A responsive travel experience presenting destinations, tour options and booking contacts for MR Travels and Tours.",
+    problem:
+      "Travelers need clear information about destinations, tour options and how to arrange a trip.",
+    solution:
+      "A destination focused site with tour details, local imagery and direct booking information.",
+    features: [
+      "Destination and tour pages",
+      "Private car and chauffeur tour information",
+      "Local destination imagery",
+      "Booking and contact options",
+    ],
+    architecture: [
+      "Frontend: React + Vite",
+      "Travel content and destination pages",
+      "Responsive layouts for mobile and desktop",
+      "Deployment: Vercel",
+    ],
+    contribution:
+      "Created the travel site experience, destination browsing and booking information flow.",
+    technologies: ["React", "JavaScript", "Vite", "Travel"],
+    status: "In Development",
+    image: "/assets/projects/mr-travels.jpg",
+    github: "https://github.com/Gajaananth/MrTravells",
+    demo: "https://mrtravells.vercel.app/",
+  },
+  {
+    id: "smartbank-lanka",
+    title: "SmartBank Lanka",
+    category: "Banking Information Assistant",
+    tagline: "A Sri Lankan banking assistant with a chat experience and admin console.",
+    description:
+      "A banking information site that answers questions from curated bank data, with an admin panel for managing services, rates and requirements.",
+    problem:
+      "People need clear, current information about banking services, rates, requirements and contacts.",
+    solution:
+      "A searchable chat assistant backed by managed banking records and curated answers, with Gemini support for banking topics.",
+    features: [
+      "Bank and service information lookup",
+      "Rates, requirements and contact details",
+      "Admin tools for banks and curated answers",
+      "Gemini responses limited to banking topics",
+    ],
+    architecture: [
+      "Frontend: PHP, HTML, CSS and JavaScript",
+      "Data: MySQL",
+      "AI: Google Gemini",
+      "Admin panel for content management",
+    ],
+    contribution:
+      "Built the banking assistant and admin workflows for managing the information behind its answers.",
+    technologies: ["PHP", "MySQL", "JavaScript", "Gemini"],
+    status: "In Development",
+    image: "/assets/projects/smartbank.svg",
+    imageFit: "contain",
+    github: "https://github.com/Gajaananth/Smart_Bank",
+  },
+  {
+    id: "vk-sibaa",
+    title: "VK SIBAA",
+    category: "Multi Business Website",
+    tagline: "One online home for jewellery, herbal wellness, fashion and an academy.",
+    description:
+      "A business website connecting four VK SIBAA offerings through dedicated pages, galleries and enquiry links.",
+    problem:
+      "Visitors need an easy way to discover the different services and products offered by the VK SIBAA brand.",
+    solution:
+      "A shared website that introduces each business area and gives visitors clear paths to explore and enquire.",
+    features: [
+      "Jewellery and product galleries",
+      "Herbal wellness information",
+      "Fashion collections",
+      "Academy and training pages",
+    ],
+    architecture: [
+      "Frontend: React + TypeScript",
+      "Navigation: React Router",
+      "Motion: Framer Motion",
+      "Deployment: Vercel",
+    ],
+    contribution:
+      "Built the connected website and dedicated pages for each part of the brand.",
+    technologies: ["React", "TypeScript", "React Router", "Framer Motion"],
+    status: "In Development",
+    image: "/assets/projects/vksibaa-project.webp",
+    github: "https://github.com/Gajaananth/VKSIBAA",
+  },
+  {
+    id: "fbs-cinema",
+    title: "FBS Cinema",
+    category: "Cinema Booking Platform",
+    tagline: "A multi theatre platform for discovering films, choosing seats and booking tickets.",
+    description:
+      "A cinema booking system connecting customer reservations with theatre, staff and administrator workflows.",
+    problem:
+      "Moviegoers and theatre teams need one clear system for schedules, seat selection, ticket sales and entry checks.",
+    solution:
+      "A booking experience with movie listings, show schedules, seat maps and dedicated tools for theatre operations.",
+    features: [
+      "Movie and showtime browsing",
+      "Seat selection and checkout",
+      "Theatre and screening management",
+      "Staff ticket scanning",
+      "Admin and partner workflows",
+    ],
+    architecture: [
+      "Frontend: React + Vite",
+      "Routing: React Router",
+      "Data services: API integration",
+      "Deployment: Vercel",
+    ],
+    contribution:
+      "Built the customer booking flow and operational screens for theatre owners, staff and administrators.",
+    technologies: ["React", "JavaScript", "Vite", "REST API"],
+    status: "In Development",
+    image: "/assets/projects/fbs-logo-small.jpg",
+    imageFit: "contain",
+    github: "https://github.com/Gajaananth/f_bs",
+    demo: "https://fbs-bice.vercel.app/",
+  },
+  {
+    id: "lanka-mushroom",
+    title: "Lanka Mushroom",
+    category: "Food and Agriculture Storefront",
+    tagline: "A product site for locally grown mushrooms and mushroom based foods.",
+    description:
+      "A retail website presenting fresh and dried mushrooms, snacks, sauces and other products from a local mushroom business.",
+    problem:
+      "Local food producers need a simple way to present their products and help customers place enquiries.",
+    solution:
+      "A product focused site with clear categories, business information and direct contact options.",
+    features: [
+      "Fresh and dried mushroom products",
+      "Snacks, sauces and seasoning",
+      "Business story and product details",
+      "Direct enquiry links",
+    ],
+    architecture: [
+      "Frontend: React + Vite",
+      "Motion: Framer Motion",
+      "Contact: WhatsApp and Facebook",
+      "Product imagery and category pages",
+    ],
+    contribution:
+      "Built the product presentation and contact experience for a local mushroom business.",
+    technologies: ["React", "JavaScript", "Vite", "Framer Motion"],
+    status: "In Development",
+    image: "/assets/projects/lanka-mushroom-preview.jpg",
+    github: "https://github.com/Gajaananth/lanka_mushroom",
   },
 ];

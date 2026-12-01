@@ -9,6 +9,7 @@ import About from "./sections/About";
 import Experience from "./sections/Experience";
 import Projects from "./sections/Projects";
 import Skills from "./sections/Skills";
+import Badges from "./sections/Badges";
 import Contact from "./sections/Contact";
 import Footer from "./sections/Footer";
 
@@ -27,6 +28,7 @@ export default function App() {
         <Experience />
         <Projects />
         <Skills />
+        <Badges />
         <Contact />
       </main>
       <Footer />

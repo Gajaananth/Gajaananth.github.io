@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="background" x1="20" y1="20" x2="620" y2="400" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1b1314"/>
+      <stop offset="1" stop-color="#4f2c1e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(190 0 0 140 320 203)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d89c58" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#d89c58" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cup" x1="245" y1="184" x2="404" y2="295" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff5df"/>
+      <stop offset=".55" stop-color="#d8c3a2"/>
+      <stop offset="1" stop-color="#9d775b"/>
+    </linearGradient>
+    <linearGradient id="coffee" x1="263" y1="195" x2="377" y2="215" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7c3d20"/>
+      <stop offset="1" stop-color="#2a160f"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" rx="26" fill="url(#background)"/>
+  <rect width="640" height="400" rx="26" fill="url(#glow)"/>
+  <ellipse cx="320" cy="314" fill="#100b0b" fill-opacity=".7" rx="146" ry="22"/>
+  <path d="M253 198h139l-14 102c-2 17-17 30-34 30h-43c-17 0-32-13-34-30l-14-102Z" fill="url(#cup)"/>
+  <ellipse cx="322.5" cy="198" fill="#f3e5cd" rx="69.5" ry="18"/>
+  <ellipse cx="322.5" cy="199" fill="url(#coffee)" rx="54" ry="11"/>
+  <path d="M388 220h19c21 0 31 27 16 42l-19 20c-10 10-24 13-38 9" stroke="#d8c3a2" stroke-width="12" stroke-linecap="round"/>
+  <path d="M287 172c-13-19 15-24 0-45m39 45c-13-19 15-24 0-45m39 45c-13-19 15-24 0-45" stroke="#efd1a0" stroke-opacity=".62" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="173" cy="121" r="3" fill="#f2c17c"/>
+  <circle cx="476" cy="145" r="4" fill="#f2c17c" fill-opacity=".8"/>
+  <circle cx="454" cy="91" r="2" fill="#fff1d7" fill-opacity=".65"/>
+  <path d="M150 274c38-39 72-55 111-60m125 0c42 7 78 28 110 64" stroke="#e2b475" stroke-opacity=".25" stroke-width="1.5"/>
+</svg>
