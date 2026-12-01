@@ -60,20 +60,20 @@ export const projects: Project[] = [
   {
     id: "tradiq-zium-growthos",
     title: "Tradiq Zium GrowthOS",
-    category: "AI Retail Growth Platform",
-    tagline: "A multilingual AI copilot for helping Sri Lankan retailers decide what to promote and how.",
+    category: "Google Cloud AI Builder Cup 2026 | Retail and Commerce",
+    tagline: "Built for Google's AI Builder Cup to help Sri Lankan retailers reach customers and make smarter stock decisions.",
     description:
-      "A retail growth workspace combining stock aware product priorities, multilingual campaigns, local SEO tools, and an AI retail strategist.",
+      "Created for the Retail and Commerce track, GrowthOS addresses challenges faced by Sri Lankan small businesses: multilingual customers, seasonal demand, weak local search visibility, and stock that is difficult to move.",
     problem:
-      "Small retailers need practical, localized guidance to promote products, reach customers, and improve their visibility online.",
+      "Small retailers often lack the marketing support to reach customers in several languages, appear in local search, and decide what to promote around seasonal demand.",
     solution:
-      "GrowthOS brings product prioritization, marketing content, local search tools, and AI guided planning into one workspace.",
+      "GrowthOS turns product margins, stock, sales velocity, and Sri Lankan festivals into clear priorities, then helps merchants create localized campaigns, improve discovery, and plan next steps with Gemini.",
     features: [
-      "Prioritize products using margins, stock levels, and sales velocity",
-      "Create campaign drafts in English, Sinhala, Tamil, Singlish, and Tanglish",
-      "Generate local SEO and Google Business content",
-      "Review and approve generated campaign assets",
-      "Use deterministic recommendations when AI is unavailable",
+      "Prioritize products using margins, stock, sales, and festival dates",
+      "Draft campaigns in English, Sinhala, Tamil, Singlish, and Tanglish",
+      "Create local search content for Google Search and Maps",
+      "Review campaigns before sharing through WhatsApp",
+      "Use clear scoring recommendations when Gemini is unavailable",
     ],
     architecture: [
       "Frontend: React + TypeScript + Vite",
@@ -81,9 +81,11 @@ export const projects: Project[] = [
       "Database: PostgreSQL",
       "AI: Gemini with validated output and deterministic fallback",
       "Deployment: Firebase Hosting",
+      "Competition: Google Cloud AI Builder Cup 2026",
+      "Track: Retail and Commerce, Intelligent Customer and Business Experiences",
     ],
     contribution:
-      "Built the full stack product experience, including inventory aware recommendations, campaign tools, and AI assisted growth workflows.",
+      "Built this hackathon submission around product scoring, multilingual campaign creation, local search tools, and a Gemini powered retail strategist.",
     technologies: ["React", "TypeScript", "Node.js", "Gemini", "Firebase"],
     status: "Prototype",
     image: "/assets/projects/growthos-logo.png",
