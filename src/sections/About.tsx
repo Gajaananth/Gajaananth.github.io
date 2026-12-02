@@ -6,8 +6,6 @@ import TechOrbit from "../components/3d/TechOrbit";
 import { projects } from "../data/projects";
 
 export default function About() {
-  const productionProjects = projects.filter((project) => project.status === "Production").length;
-
   return (
     <section id="about" className="section">
       <div className="container">
@@ -23,16 +21,16 @@ export default function About() {
             </p>
             <div className="about-stats">
               <GlassPanel className="about-stat" tilt={false}>
-                <strong>{projects.length}</strong>
-                <span>Projects in portfolio</span>
-              </GlassPanel>
-              <GlassPanel className="about-stat" tilt={false}>
-                <strong>{productionProjects}</strong>
-                <span>Marked production</span>
+                <strong>{projects.length}+</strong>
+                <span>Projects Built</span>
               </GlassPanel>
               <GlassPanel className="about-stat" tilt={false}>
                 <strong>Sri Lanka</strong>
                 <span>Based in</span>
+              </GlassPanel>
+              <GlassPanel className="about-stat" tilt={false}>
+                <strong>Worldwide</strong>
+                <span>Remote work</span>
               </GlassPanel>
             </div>
           </RevealOnScroll>
