@@ -3,8 +3,11 @@ import { Canvas } from "@react-three/fiber";
 import RevealOnScroll from "../ui/RevealOnScroll";
 import GlassPanel from "../ui/GlassPanel";
 import TechOrbit from "../components/3d/TechOrbit";
+import { projects } from "../data/projects";
 
 export default function About() {
+  const productionProjects = projects.filter((project) => project.status === "Production").length;
+
   return (
     <section id="about" className="section">
       <div className="container">
@@ -13,23 +16,23 @@ export default function About() {
             <span className="heading-tag">About</span>
             <h2>I build real software for real business needs.</h2>
             <p>
-              I'm <strong>Nadarasa Gajaananth</strong>, a freelance AI and full stack developer based in Sri Lanka. I work with founders and teams to build web applications, mobile apps, backend systems, AI powered workflows, and automation for finance, hospitality, education, and enterprise.
+              I'm <strong>Nadarasa Gajaananth</strong>, a freelance AI and full stack developer based in Sri Lanka. I build web applications, mobile apps, backend systems, and AI powered workflows for areas including finance, retail, education, and food businesses.
             </p>
             <p>
-              My work spans React, Next.js, Django, Python, FastAPI, and Flutter on the frontend and backend. I focus on building products that solve real problems, scale with your business, and can be maintained and extended over time.
+              The projects featured here use React, TypeScript, Next.js, Node.js, Django, Python, and Flutter. I focus on practical features, clear workflows, and software that can be maintained and extended.
             </p>
             <div className="about-stats">
               <GlassPanel className="about-stat" tilt={false}>
-                <strong>6+</strong>
-                <span>Products Built</span>
+                <strong>{projects.length}</strong>
+                <span>Projects in portfolio</span>
               </GlassPanel>
               <GlassPanel className="about-stat" tilt={false}>
-                <strong>3</strong>
-                <span>Industries served</span>
+                <strong>{productionProjects}</strong>
+                <span>Marked production</span>
               </GlassPanel>
               <GlassPanel className="about-stat" tilt={false}>
-                <strong>Remote</strong>
-                <span>Worldwide</span>
+                <strong>Sri Lanka</strong>
+                <span>Based in</span>
               </GlassPanel>
             </div>
           </RevealOnScroll>
