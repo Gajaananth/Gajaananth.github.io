@@ -54,16 +54,16 @@ export const projects: Project[] = [
     relatedRepositories: [
       { label: "Backend source", url: "https://github.com/Gajaananth/GVC_backend" },
     ],
-    demo: "https://gvcgro.vercel.app/",
+    demo: "https://gvcagro.vercel.app/",
     featured: true,
   },
   {
     id: "tradiq-zium-growthos",
     title: "Tradiq Zium GrowthOS",
     category: "Google Cloud AI Builder Cup 2026 | Retail and Commerce",
-    tagline: "Built for Google's AI Builder Cup to help Sri Lankan retailers reach customers and make smarter stock decisions.",
+    tagline: "A multilingual retail copilot built for the Google Cloud AI Builder Cup 2026 competition.",
     description:
-      "Created for the Retail and Commerce track, GrowthOS addresses challenges faced by Sri Lankan small businesses: multilingual customers, seasonal demand, weak local search visibility, and stock that is difficult to move.",
+      "Submitted to the Retail and Commerce track under Intelligent Customer and Business Experiences, GrowthOS addresses challenges faced by Sri Lankan small businesses: multilingual customers, seasonal demand, weak local search visibility, and stock that is difficult to move.",
     problem:
       "Small retailers often lack the marketing support to reach customers in several languages, appear in local search, and decide what to promote around seasonal demand.",
     solution:
@@ -97,29 +97,32 @@ export const projects: Project[] = [
   {
     id: "school-finder",
     title: "Grade 1 School Finder",
-    category: "Education Search Tool",
-    tagline: "A school search tool used by St. Cecilia's Girls' College for Grade 1 admissions.",
+    category: "Grade 1 Admissions Tool",
+    tagline: "A school finder used by St. Cecilia's Girls' College for Grade 1 admissions.",
     description:
-      "Developed and deployed for St. Cecilia's Girls' College, this tool helps families compare nearby government schools using mapped locations and distance calculations.",
+      "The school uses it for Grade 1 admissions. It shows eligible government schools inside a circle centered on the applicant, with radius equal to the straight line distance from their address to St. Cecilia's.",
     problem:
-      "Families need a clear way to identify eligible government schools within a defined distance of the reference school.",
+      "Families applying for Grade 1 admission at St. Cecilia's need to review eligible government schools using a consistent distance reference.",
     solution:
-      "A searchable, map based school list built from maintained records and real geocoding results.",
+      "The applicant's address is the circle's center, and the straight line distance from that address to St. Cecilia's sets its radius. The finder lists eligible government schools inside it.",
     features: [
-      "Search government school records in Batticaloa",
-      "Filter using available school type and Grade 1 metadata",
-      "Calculate distance from the reference school",
-      "Use live OpenStreetMap results when available",
-      "Keep a source list and report unmatched school records",
+      "Find government schools in Batticaloa for Grade 1 admissions",
+      "Filter by school type and language medium",
+      "Show eligible schools within the applicant centered reference circle",
+      "Calculate straight line distance from the applicant's address",
+      "Include live OpenStreetMap results when available",
+      "Download admission reports as PDF or CSV",
     ],
     architecture: [
       "Frontend: React + TypeScript + Vite",
       "School data: maintained source list with geocoded coordinates",
-      "Live search: OpenStreetMap Overpass API",
+      "Live search: eligible government schools from OpenStreetMap Overpass",
+      "Distance: straight line reference circle and optional driving estimates",
+      "Reports: downloadable PDF and CSV",
       "Deployment: Vercel",
     ],
     contribution:
-      "Built the school data pipeline and search experience, including coordinate validation and distance based results.",
+      "Built the school data pipeline and Grade 1 admissions search, including verified coordinates, school eligibility filtering, distance results, and admission reports.",
     technologies: ["React", "TypeScript", "Vercel", "OpenStreetMap", "Geocoding"],
     status: "Production",
     image: "/assets/projects/school-finder-logo.png",
@@ -167,20 +170,20 @@ export const projects: Project[] = [
   {
     id: "selva-nadhanam",
     title: "Selva NaDhanam",
-    category: "Mobile + Resilience App",
-    tagline: "An emergency communication app built to work when connectivity is unreliable.",
+    category: "Emergency SOS Prototype",
+    tagline: "A prototype exploring ways to relay emergency SOS messages when networks fail.",
     description:
-      "A mobile and backend system for emergency response. Designed to send SOS messages reliably and coordinate rescue response even when internet is spotty.",
+      "An experimental Flutter and Django project exploring local message storage, retrying SOS delivery, and fallback communication paths during network outages. It is a supportive concept, not a replacement for emergency services.",
     problem:
       "When you need help most, your phone might not have reliable internet. A single communication channel isn't enough for emergencies.",
     solution:
-      "A mobile app that combines multiple fallback communication methods. The backend coordinates response and makes sure messages get through no matter what.",
+      "A mobile and backend prototype that explores layered fallback communication, local message storage, retries, and delivery acknowledgement.",
     features: [
-      "SOS communication that works offline",
-      "Multiple redundant communication paths",
-      "Clear emergency response workflows",
-      "Message delivery confirmation",
-      "Designed for high stress scenarios",
+      "Explore ten fallback communication paths",
+      "Store SOS messages locally for retrying",
+      "Explore delivery through available networks and nearby devices",
+      "Acknowledge message delivery",
+      "Supportive concept, not a replacement for emergency services",
     ],
     architecture: [
       "Mobile: Flutter",
@@ -190,7 +193,7 @@ export const projects: Project[] = [
       "Focus: offline first and reliability",
     ],
     contribution:
-      "I built the mobile app, designed the emergency workflows, and developed the backend to handle redundant communication reliably.",
+      "Built the mobile app and backend prototype to explore the fail safe communication model.",
     technologies: ["Flutter", "Django", "Python", "SOS", "Resilient UX"],
     status: "Prototype",
     image: "/assets/projects/SelvaNaDhanam.jpg",
@@ -234,67 +237,34 @@ export const projects: Project[] = [
   {
     id: "tradiq-zium",
     title: "TRADIQ ZIUM TECHS",
-    category: "Fullstack Web Platform",
-    tagline: "A web platform for a technology company to present services and brand.",
+    category: "Company Website and 3D Brand Guide",
+    tagline: "A company website for TRADIQ ZIUM TECHS featuring its animated ZIUM Alpha guide.",
     description:
-      "A full stack website for a tech company. Presents services clearly, tells the story of what they do, and leaves visitors understanding what to work with them on.",
+      "A multi page website presenting the company's services and solutions, with an animated 3D ZIUM Alpha character that introduces the brand and responds to page interactions.",
     problem:
-      "Tech companies need a web presence that shows what they actually do, not generic marketing speak. Visitors should know what problems you solve.",
+      "The company needed a digital home for its services and a distinctive way to introduce its brand.",
     solution:
-      "A responsive website with clear service descriptions, project examples, and focused messaging. Built on a solid full stack foundation.",
+      "A Next.js company site with service and solutions pages, an interactive 3D brand guide, and supporting authentication and contact flows.",
     features: [
-      "Professional service presentation",
-      "Clear information architecture",
-      "Case studies and project showcase",
-      "Responsive on all devices",
-      "Fast and reliable performance",
+      "Present AI, app, UI/UX, ERP, and custom software services",
+      "Animated 3D ZIUM Alpha brand guide",
+      "About, solutions, and contact pages",
+      "Authentication and dashboard routes",
     ],
     architecture: [
-      "Frontend: React + Vite",
-      "Backend: Full stack service structure",
-      "Styling: responsive modern design",
+      "Frontend: Next.js + React + TypeScript",
+      "3D experience: React Three Fiber + Three.js",
+      "Backend: Express + Prisma",
+      "Database: PostgreSQL",
       "Deployment: Vercel",
-      "CMS ready for content updates",
     ],
     contribution:
-      "I built the frontend, designed the information flow, and set up the full stack deployment.",
-    technologies: ["React", "TypeScript", "Vercel", "Fullstack", "UI Design"],
+      "Built the company site, its animated 3D brand guide, and supporting authentication and contact flows.",
+    technologies: ["Next.js", "React", "Three.js", "Express", "Prisma", "PostgreSQL"],
     status: "Production",
     image: "/assets/projects/TRADIQ_ZIUM_TECH_Website.png",
     github: "https://github.com/Gajaananth/TRADIQ_ZIUM_TECHS",
     demo: "https://tradiqzium.vercel.app/",
-  },
-  {
-    id: "zium-companion",
-    title: "ZIUM Companion",
-    category: "AI Experience",
-    tagline: "An AI powered support assistant that helps users understand products.",
-    description:
-      "A conversational AI assistant for product support. Answers questions, guides users through features, and helps them get value from the product.",
-    problem:
-      "Support tickets take time. Users get stuck and don't know where to find help. You need a way to answer common questions instantly.",
-    solution:
-      "A conversational interface powered by AI. Users ask questions in natural language and get helpful guidance immediately.",
-    features: [
-      "Conversational support interface",
-      "AI powered answers",
-      "Product feature guidance",
-      "Instant help for common questions",
-      "Learns from support interactions",
-    ],
-    architecture: [
-      "Frontend: conversational UI",
-      "Backend: Python + FastAPI",
-      "AI: language model integration",
-      "Database: support knowledge store",
-      "API driven design",
-    ],
-    contribution:
-      "I designed the conversation flow, built the frontend interface, and integrated the AI backend.",
-    technologies: ["Python", "AI", "FastAPI", "Prototype"],
-    status: "Experimental",
-    image: "/assets/projects/ZIUM_Companion.png",
-    github: "https://github.com/Gajaananth/TRADIQ_ZIUM_TECHS",
   },
   {
     id: "aurelia-coffee",
@@ -325,7 +295,7 @@ export const projects: Project[] = [
     status: "In Development",
     image: "/assets/projects/aurelia-coffee-preview.png",
     github: "https://github.com/Gajaananth/aurelia-coffee",
-    demo: "https://aurelia-coffee.vercel.app/",
+    demo: "https://aurelia-coffee-gajaananth08.web.app/",
   },
   {
     id: "acceseries",
@@ -361,30 +331,30 @@ export const projects: Project[] = [
   {
     id: "buyme-supermarket",
     title: "BuyMe Supermarket",
-    category: "Grocery Delivery Platform",
-    tagline: "A grocery platform for browsing products and ordering from local Batticaloa stores.",
+    category: "Multi App Grocery Delivery Prototype",
+    tagline: "A multi app grocery delivery prototype for Batticaloa stores, with customer, rider, and admin workflows.",
     description:
-      "A multi store project connecting customer ordering, rider operations, store tools and shared product data for Batticaloa.",
+      "A frontend prototype combining Flutter customer and rider apps, store tools, a web admin dashboard, and shared local mock data.",
     problem:
       "Local grocery orders involve separate product lists, customer requests and delivery coordination.",
     solution:
-      "A shared platform for shopping across stores, managing products and coordinating customer and rider workflows.",
+      "A multi app prototype that demonstrates customer ordering, store management, and rider workflows using shared local mock data.",
     features: [
       "Store and product browsing",
-      "Customer sign in and order flow",
-      "Rider operations and delivery updates",
-      "Shared catalog and inventory data",
+      "Customer, rider, and admin app workflows",
+      "Store management and web dashboard",
+      "Shared local mock data for products, inventory, and orders",
     ],
     architecture: [
-      "Customer and rider apps: Flutter",
-      "Store tools: web application",
-      "Shared product and order models",
-      "Deployment: Vercel storefront",
+      "Customer, rider, and admin apps: Flutter",
+      "Admin web dashboard: Next.js + TypeScript",
+      "Data: shared local mock data and repositories",
+      "Deployment: Vercel preview",
     ],
     contribution:
-      "Built a connected grocery experience for customers, stores and delivery operations.",
+      "Built a connected frontend prototype for customer, store, and delivery workflows.",
     technologies: ["Flutter", "React", "TypeScript", "Grocery"],
-    status: "In Development",
+    status: "Prototype",
     image: "/assets/projects/buyme-preview.png",
     github: "https://github.com/Gajaananth/supermarket",
     demo: "https://supermarket-admin-web.vercel.app/",
