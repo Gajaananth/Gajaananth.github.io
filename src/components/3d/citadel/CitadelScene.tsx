@@ -25,6 +25,9 @@ import {
 const ChapterArrival = lazy(() => import("./ChapterArrival"));
 const ChapterArchive = lazy(() => import("./ChapterArchive"));
 const ChapterFoundry = lazy(() => import("./ChapterFoundry"));
+const ChapterGarden = lazy(() => import("./ChapterGarden"));
+const ChapterAnnex = lazy(() => import("./ChapterAnnex"));
+const ChapterBridgeTower = lazy(() => import("./ChapterBridgeTower"));
 
 const DOWNRANGE_GATE_ZS = [-30.5, -86.5, -108.5, -133.5, -154.5];
 
@@ -34,6 +37,8 @@ declare global {
       drawCalls: number;
       triangles: number;
       fps: number;
+      frameMs: number;
+      camZ: number;
       activeChapterIdx: number;
       activeStationId: string;
       lod: "high" | "low";
@@ -137,8 +142,9 @@ export default function CitadelScene({
       targetPos.y += pointerOffset.y;
     }
 
+    const jumpDist = targetPos.distanceTo(camera.position);
     const boost = performance.now() < citadelState.flyBoostUntil ? 9.5 : 5.5;
-    const damp = reducedMotion ? 1 : 1 - Math.exp(-boost * dt);
+    const damp = reducedMotion || jumpDist > 22 ? 1 : 1 - Math.exp(-boost * dt);
 
     camera.position.lerp(targetPos, damp);
     currentLook.lerp(targetLook, damp);
@@ -164,13 +170,16 @@ export default function CitadelScene({
     acc.frames += 1;
     acc.elapsed += Math.max(0.001, delta);
     if (acc.elapsed >= 0.25) {
-      acc.fps = Math.round(acc.frames / acc.elapsed);
+      acc.fps = Math.round((acc.frames / acc.elapsed) * 10) / 10;
+      const frameMs = Math.round((acc.elapsed / acc.frames) * 1000);
       acc.frames = 0;
       acc.elapsed = 0;
       window.__citadelMetrics = {
         drawCalls: gl.info.render.calls,
         triangles: gl.info.render.triangles,
         fps: acc.fps,
+        frameMs,
+        camZ: Math.round(camera.position.z * 10) / 10,
         activeChapterIdx,
         activeStationId: stationSnap.id,
         lod,
@@ -260,10 +269,39 @@ export default function CitadelScene({
         </Suspense>
       )}
 
-      {/* Checkpoint 2 Chapters (currently using Greybox fallbacks until next step) */}
-      {has("garden") && <GardenGreyboxFallback />}
-      {has("annex") && <AnnexGreyboxFallback />}
-      {has("bridge-tower") && <BridgeTowerGreyboxFallback />}
+      {/* Chapter 4: Neural Garden (Instanced Nodes/Filaments/Junctions + Shader Pulses + Drone + Tending Arm) */}
+      {has("garden") && (
+        <Suspense fallback={<GardenGreyboxFallback />}>
+          <ChapterGarden
+            lod={lod}
+            activeStationId={stationSnap.id}
+            activeStationInChapter={stationSnap.indexInChapter}
+            reducedMotion={reducedMotion}
+          />
+        </Suspense>
+      )}
+
+      {/* Chapter 4B: Credential Vault Annex (Instanced Alcoves + Unlocking Seals) */}
+      {has("annex") && (
+        <Suspense fallback={<AnnexGreyboxFallback />}>
+          <ChapterAnnex
+            lod={lod}
+            activeStationId={stationSnap.id}
+            reducedMotion={reducedMotion}
+          />
+        </Suspense>
+      )}
+
+      {/* Chapter 5 & 6: Long Bridge + Chasm + Skyline + Signal Tower */}
+      {has("bridge-tower") && (
+        <Suspense fallback={<BridgeTowerGreyboxFallback />}>
+          <ChapterBridgeTower
+            lod={lod}
+            activeStationId={stationSnap.id}
+            reducedMotion={reducedMotion}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
