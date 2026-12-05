@@ -4,6 +4,7 @@ import CustomCursor from "./ui/CustomCursor";
 import ScrollProgress from "./ui/ScrollProgress";
 import Navbar from "./ui/Navbar";
 import GlobalCanvas from "./ui/GlobalCanvas";
+import LoreInterlude from "./ui/LoreInterlude";
 import Hero from "./sections/Hero";
 import About from "./sections/About";
 import Experience from "./sections/Experience";
@@ -30,11 +31,17 @@ export default function App() {
       <Navbar />
       <main>
         <Hero />
+        <LoreInterlude chapterKey="about" />
         <About />
-        <Experience />
+        <LoreInterlude chapterKey="projects" />
         <Projects />
+        <LoreInterlude chapterKey="skills" />
         <Skills />
+        <LoreInterlude chapterKey="badges" />
         <Badges />
+        <LoreInterlude chapterKey="experience" />
+        <Experience />
+        <LoreInterlude chapterKey="contact" />
         <Contact />
       </main>
       <Footer />

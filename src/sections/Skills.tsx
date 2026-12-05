@@ -2,7 +2,7 @@ import { useState } from "react";
 import RevealOnScroll from "../ui/RevealOnScroll";
 import GlassPanel from "../ui/GlassPanel";
 import { skillCategories } from "../data/skills";
-import { universeState } from "../components/3d/universe/universeState";
+import { citadelState } from "../components/3d/citadel/citadelSpline";
 
 const CONSTELLATION_ANCHORS = [
   { cx: 95, cy: 88 },
@@ -16,7 +16,7 @@ export default function Skills() {
 
   const handleSelect = (id: string | null) => {
     setActive(id);
-    universeState.hoveredSkillCategory = id;
+    citadelState.hoveredSkillCategory = id;
   };
 
   const activeCategory = skillCategories.find((c) => c.id === active) ?? null;

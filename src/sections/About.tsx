@@ -1,12 +1,10 @@
-import { useState } from "react";
 import RevealOnScroll from "../ui/RevealOnScroll";
 import GlassPanel from "../ui/GlassPanel";
 import { projects } from "../data/projects";
-import { techStack } from "../data/skills";
+import heroPortrait from "../assets/hero/hero-portrait.webp";
+import heroWorkstation from "../assets/hero/hero-workstation.webp";
 
 export default function About() {
-  const [hoveredTech, setHoveredTech] = useState<string | null>(null);
-
   return (
     <section id="about" className="section">
       <div className="container">
@@ -36,39 +34,27 @@ export default function About() {
             </div>
           </RevealOnScroll>
 
-          <RevealOnScroll delay={120}>
-            <GlassPanel className="about-3d-panel about-observatory" tilt={false}>
-              <div className="observatory-rings" aria-hidden="true">
-                <span className="obs-ring obs-ring-a" />
-                <span className="obs-ring obs-ring-b" />
-                <span className="obs-ring obs-ring-c" />
-                <span className="obs-core-mark" />
-              </div>
+          <RevealOnScroll delay={120} className="archive-relics">
+            <GlassPanel className="relic-frame relic-frame-portrait" tilt={false}>
+              <div className="relic-ring-glow" aria-hidden="true" />
+              <img
+                src={heroPortrait}
+                alt="Gajaananth, AI Engineer and Software Builder, sitting in a chair holding a mug"
+                className="relic-image"
+                loading="lazy"
+              />
+              <span className="relic-label" aria-hidden="true">RELIC 01 · ARCHITECT</span>
+            </GlassPanel>
 
-              <div className="observatory-header">
-                <span className="observatory-label">Core Stack</span>
-                <span className="observatory-active">{hoveredTech ?? "Architecture"}</span>
-              </div>
-
-              <div className="observatory-nodes" role="list" aria-label="Core technologies">
-                {techStack.map((tech, idx) => (
-                  <button
-                    key={tech}
-                    type="button"
-                    role="listitem"
-                    className={`observatory-node ${hoveredTech === tech ? "active" : ""}`}
-                    style={{ "--node-index": idx } as React.CSSProperties}
-                    onClick={() => setHoveredTech((prev) => (prev === tech ? null : tech))}
-                    onMouseEnter={() => setHoveredTech(tech)}
-                    onFocus={() => setHoveredTech(tech)}
-                    onMouseLeave={() => setHoveredTech(null)}
-                    onBlur={() => setHoveredTech(null)}
-                  >
-                    <span className="observatory-node-dot" aria-hidden="true" />
-                    <span>{tech}</span>
-                  </button>
-                ))}
-              </div>
+            <GlassPanel className="relic-frame relic-frame-workstation" tilt={false}>
+              <div className="relic-ring-glow" aria-hidden="true" />
+              <img
+                src={heroWorkstation}
+                alt="Gajaananth's RGB-lit desk setup with dual monitors, PC tower and mechanical keyboard"
+                className="relic-image"
+                loading="lazy"
+              />
+              <span className="relic-label" aria-hidden="true">RELIC 02 · CONSOLE</span>
             </GlassPanel>
           </RevealOnScroll>
         </div>

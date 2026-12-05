@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { universeState } from "../components/3d/universe/universeState";
+import { citadelState } from "../components/3d/citadel/citadelSpline";
 
 gsap.registerPlugin(ScrollTrigger);
 
-const SECTION_IDS = ["hero", "about", "experience", "projects", "skills", "badges", "contact"];
+const SECTION_IDS = ["hero", "about", "projects", "skills", "badges", "experience", "contact"];
 
 export function useUniverseMotion(ready: boolean, reducedMotion: boolean) {
   useEffect(() => {
@@ -14,7 +14,7 @@ export function useUniverseMotion(ready: boolean, reducedMotion: boolean) {
     const ctx = gsap.context(() => {
       if (!reducedMotion) {
         gsap.fromTo(
-          ".hero-eyebrow, .hero-name-wrap, .hero-role, .hero-actions",
+          ".hero-eyebrow, .hero-name-wrap, .hero-role, .hero-actions-row",
           { y: 14 },
           {
             y: 0,
@@ -34,10 +34,10 @@ export function useUniverseMotion(ready: boolean, reducedMotion: boolean) {
           start: "top 55%",
           end: "bottom 45%",
           onEnter: () => {
-            universeState.activeSection = id;
+            citadelState.activeChapterId = id;
           },
           onEnterBack: () => {
-            universeState.activeSection = id;
+            citadelState.activeChapterId = id;
           },
         });
       });
