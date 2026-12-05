@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import LoadingScreen from "./ui/LoadingScreen";
 import CustomCursor from "./ui/CustomCursor";
 import ScrollProgress from "./ui/ScrollProgress";
@@ -17,11 +17,24 @@ import Footer from "./sections/Footer";
 import { useReducedMotion } from "./hooks/useReducedMotion";
 import { useUniverseMotion } from "./hooks/useUniverseMotion";
 
+const AssetShowcaseTest = lazy(() => import("./ui/AssetShowcaseTest"));
+
 export default function App() {
+  const isAssetPreview =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("preview") === "assets";
   const [loading, setLoading] = useState(true);
   const reducedMotion = useReducedMotion();
 
-  useUniverseMotion(!loading, reducedMotion);
+  useUniverseMotion(!loading && !isAssetPreview, reducedMotion);
+
+  if (isAssetPreview) {
+    return (
+      <Suspense fallback={null}>
+        <AssetShowcaseTest />
+      </Suspense>
+    );
+  }
 
   return (
     <>
