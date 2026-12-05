@@ -1,0 +1,16 @@
+# THE SIGNAL CITADEL — Post-Integration Polish Backlog (`FIX_LATER`)
+
+> Small visual polish items collected during Phase 2B asset production to be addressed **only after Phase 3A world integration**, never blocking kit delivery.
+
+## Phase 2B Step 1 — Hero Assets
+- **Core inner cradle clearance & emission balance**: Verify `Core_Heart_Shell` hairline gaps read crisply against live scene exponential fog (`fogExp2`) and check specular balance on `Core_Ring_Mid` clamps under moving scroll camera.
+- **Foundry Arm hydraulic piston tracking**: In Phase 3A, wire subtle hinge look-at or clamp joint travel limits per project pose so piston rods stay visually centered in sleeves across all 12 stations.
+- **Signal Tower horizon beam tuning**: Calibrate `SignalTowerBeam` height, radial falloff, and slow flicker amplitude once seen from Chapter 1 horizon distance (`160m` away) versus Chapter 6 close-up.
+
+## Phase 2B Step 2 — Batch 1 & Batch 2 Notes
+- **Relic Monolith image UV fitting**: In Phase 3A, mount textured `hero-portrait.webp` (`955x1799`) and `hero-workstation.webp` (`2399x1356`) planes flush inside `Frame_Display_Portrait` / `Frame_Display_Landscape` recesses with slight emissive backlight.
+- **Architectural seam alignment**: Verify `Asset_HallWall`, `Asset_HallCeiling`, `Asset_HallColumn`, `Asset_ChapterGate`, and `Asset_FoundryGantryTruss` snap cleanly along continuous `6.0m` bays with zero z-fighting at module joints.
+- **Annex seal unlock choreography**: Connect `Alcove_LockBar_L`, `Alcove_LockBar_R`, and `Alcove_SealRing` animation curves in Phase 3A to each badge's active scroll trigger.
+- **Garden filament spanning**: In Phase 3A, orient & scale instanced `Garden_Filament` segments dynamically between `skillCategories` cluster node world positions.
+- **Tending Arm resting pose lighting**: Calibrate secondary fill around `Garden_TendingArm` wrist joint and align skyline silhouette horizon Y-offsets behind `Long Bridge`.
+- **Tower fallback still light shaft**: Optionally composite additive beam shader glow or soft cone volume mesh into `tower-{landscape,portrait}.webp` if stronger horizon ray visibility is desired for fallback tier.

@@ -7,6 +7,7 @@ from mathutils import Vector
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS_DIR = os.path.join(REPO_ROOT, "public", "models")
 PREVIEWS_DIR = os.path.join(REPO_ROOT, "docs", "previews")
+FALLBACK_DIR = os.path.join(REPO_ROOT, "public", "fallback")
 
 
 def reset_scene():
@@ -256,3 +257,99 @@ def export_draco_glb(col_name: str, filename: str) -> tuple[str, int, float]:
     size_kb = os.path.getsize(out_path) / 1024.0
     print(f"[GLB] {filename}: {tris} tris, {size_kb:.1f} KB")
     return out_path, tris, size_kb
+
+
+def make_empty(name: str, location=(0, 0, 0), col=None, parent=None):
+    empty = bpy.data.objects.new(name, None)
+    empty.empty_display_type = "PLAIN_AXES"
+    empty.empty_display_size = 0.25
+    empty.location = location
+    if col:
+        link_to_collection(empty, col)
+    if parent:
+        empty.parent = parent
+    return empty
+
+
+def make_multi_mat_mesh(name: str, bm, materials: list, col, smooth=True):
+    mesh = bpy.data.meshes.new(name)
+    for m in materials:
+        mesh.materials.append(m)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    link_to_collection(obj, col)
+    if smooth:
+        set_smooth_by_angle(obj, 34)
+    return obj
+
+
+def add_box(bm, matrix, mat_index=0):
+    ret = bmesh.ops.create_cube(bm, size=1.0, matrix=matrix)
+    for v in ret["verts"]:
+        for f in v.link_faces:
+            f.material_index = mat_index
+    return ret
+
+
+def add_cyl(bm, segments, r1, r2, depth, matrix, mat_index=0, cap_ends=True):
+    ret = bmesh.ops.create_cone(
+        bm,
+        cap_ends=cap_ends,
+        cap_tris=False,
+        segments=segments,
+        radius1=r1,
+        radius2=r2,
+        depth=depth,
+        matrix=matrix,
+    )
+    for v in ret["verts"]:
+        for f in v.link_faces:
+            f.material_index = mat_index
+    return ret
+
+
+def wrap_collection_under_root(col_name: str, root_name: str, bake_ao=True):
+    col = bpy.data.collections[col_name]
+    existing = list(col.objects)
+    root = make_empty(root_name, (0, 0, 0), col)
+    meshes = []
+    for obj in existing:
+        if obj.parent is None:
+            obj.parent = root
+        if obj.type == "MESH":
+            meshes.append(obj)
+    if bake_ao and meshes:
+        bake_vertex_ao(meshes)
+    return root, count_collection_tris(col_name)
+
+
+def export_collections_bundle(col_names: list[str], filename: str):
+    os.makedirs(MODELS_DIR, exist_ok=True)
+    out_path = os.path.join(MODELS_DIR, filename)
+    total_tris = 0
+    bpy.ops.object.select_all(action="DESELECT")
+    for cname in col_names:
+        ctris = count_collection_tris(cname)
+        total_tris += ctris
+        print(f"  [ASSET] {cname}: {ctris} tris")
+        for obj in bpy.data.collections[cname].objects:
+            obj.select_set(True)
+
+    bpy.ops.export_scene.gltf(
+        filepath=out_path,
+        export_format="GLB",
+        use_selection=True,
+        export_apply=True,
+        export_materials="EXPORT",
+        export_yup=True,
+        export_draco_mesh_compression_enable=True,
+        export_draco_mesh_compression_level=6,
+        export_draco_position_quantization=12,
+        export_draco_normal_quantization=10,
+        export_draco_texcoord_quantization=10,
+        export_draco_color_quantization=8,
+    )
+    size_kb = os.path.getsize(out_path) / 1024.0
+    print(f"[BUNDLE] {filename}: {total_tris} tris, {size_kb:.1f} KB")
+    return out_path, total_tris, size_kb
