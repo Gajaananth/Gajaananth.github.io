@@ -55,14 +55,14 @@ def create_citadel_materials():
     wire_vertex_ao_material(m_obs, obs_color)
     mats["obsidian"] = m_obs
 
-    # 2. Brushed Silver Metal (high metalness, roughness ~0.35)
+    # 2. Brushed Silver Metal (high metalness, bright crisp catchlights on dark bg)
     m_sil = bpy.data.materials.new("Citadel_BrushedSilver")
     m_sil.use_nodes = True
     bsdf = m_sil.node_tree.nodes["Principled BSDF"]
-    sil_color = (0.74, 0.79, 0.86, 1.0)
+    sil_color = (0.82, 0.87, 0.94, 1.0)
     bsdf.inputs["Base Color"].default_value = sil_color
-    bsdf.inputs["Metallic"].default_value = 0.96
-    bsdf.inputs["Roughness"].default_value = 0.35
+    bsdf.inputs["Metallic"].default_value = 0.94
+    bsdf.inputs["Roughness"].default_value = 0.30
     wire_vertex_ao_material(m_sil, sil_color)
     mats["silver"] = m_sil
 
@@ -70,32 +70,43 @@ def create_citadel_materials():
     m_slate = bpy.data.materials.new("Citadel_Slate")
     m_slate.use_nodes = True
     bsdf = m_slate.node_tree.nodes["Principled BSDF"]
-    slate_color = (0.032, 0.050, 0.095, 1.0)
+    slate_color = (0.042, 0.064, 0.115, 1.0)
     bsdf.inputs["Base Color"].default_value = slate_color
-    bsdf.inputs["Metallic"].default_value = 0.62
-    bsdf.inputs["Roughness"].default_value = 0.36
+    bsdf.inputs["Metallic"].default_value = 0.72
+    bsdf.inputs["Roughness"].default_value = 0.34
     wire_vertex_ao_material(m_slate, slate_color)
     mats["slate"] = m_slate
 
-    # 4. Restrained Electric Blue Emission (seams, hearts, emitter tips)
+    # 3b. Recessed Groove Matte Obsidian (panel lines, cable conduits, cylinder sleeves)
+    m_recess = bpy.data.materials.new("Citadel_Recess")
+    m_recess.use_nodes = True
+    bsdf = m_recess.node_tree.nodes["Principled BSDF"]
+    rec_color = (0.008, 0.012, 0.022, 1.0)
+    bsdf.inputs["Base Color"].default_value = rec_color
+    bsdf.inputs["Metallic"].default_value = 0.38
+    bsdf.inputs["Roughness"].default_value = 0.52
+    wire_vertex_ao_material(m_recess, rec_color)
+    mats["recess"] = m_recess
+
+    # 4. Restrained Electric Blue Emission (stays rich electric blue under Filmic/ACES)
     m_blue = bpy.data.materials.new("Citadel_ElectricBlue")
     m_blue.use_nodes = True
     bsdf = m_blue.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.12, 0.56, 1.0, 1.0)
-    bsdf.inputs["Metallic"].default_value = 0.1
-    bsdf.inputs["Roughness"].default_value = 0.14
-    bsdf.inputs["Emission Color"].default_value = (0.16, 0.62, 1.0, 1.0)
-    bsdf.inputs["Emission Strength"].default_value = 3.2
+    bsdf.inputs["Base Color"].default_value = (0.02, 0.32, 1.0, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.08
+    bsdf.inputs["Roughness"].default_value = 0.16
+    bsdf.inputs["Emission Color"].default_value = (0.02, 0.35, 1.0, 1.0)
+    bsdf.inputs["Emission Strength"].default_value = 1.9
     mats["blue_glow"] = m_blue
 
-    # 5. Core Heart Intense Ice-Blue Emission
+    # 5. Core Heart Saturated Electric-Blue Emission (visible through obsidian crystal seams)
     m_heart = bpy.data.materials.new("Citadel_CoreHeartGlow")
     m_heart.use_nodes = True
     bsdf = m_heart.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.48, 0.82, 1.0, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.10
-    bsdf.inputs["Emission Color"].default_value = (0.28, 0.74, 1.0, 1.0)
-    bsdf.inputs["Emission Strength"].default_value = 4.2
+    bsdf.inputs["Base Color"].default_value = (0.015, 0.30, 1.0, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.12
+    bsdf.inputs["Emission Color"].default_value = (0.02, 0.36, 1.0, 1.0)
+    bsdf.inputs["Emission Strength"].default_value = 1.75
     mats["heart_glow"] = m_heart
 
     return mats
@@ -140,7 +151,7 @@ def make_mesh_object(name: str, bm, mat, col, smooth=True):
     return obj
 
 
-def bake_vertex_ao(objs, ao_distance=0.85, min_ao=0.38):
+def bake_vertex_ao(objs, ao_distance=0.85, min_ao=0.55):
     """
     Fast ray-cast hemispherical ambient occlusion baked into glTF COLOR_0 vertex colors
     so dark obsidian crevices and brushed silver grooves retain crisp grounding at zero texture bytes.
@@ -163,8 +174,6 @@ def bake_vertex_ao(objs, ao_distance=0.85, min_ao=0.38):
 
     for obj in objs:
         if obj.type != "MESH":
-            continue
-        if any(m and ("Glow" in m.name or "Blue" in m.name) for m in obj.data.materials):
             continue
         mesh = obj.data
         mat_world = obj.matrix_world

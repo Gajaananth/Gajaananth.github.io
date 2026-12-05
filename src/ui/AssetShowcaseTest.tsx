@@ -87,9 +87,9 @@ function HeroFoundryArmAsset({
 
   useFrame((state) => {
     const t = state.clock.getElapsedTime();
-    if (baseRef.current) baseRef.current.rotation.y = Math.sin(t * 0.6) * 0.7;
-    if (shoulderRef.current) shoulderRef.current.rotation.x = 0.4 + Math.sin(t * 0.9) * 0.28;
-    if (elbowRef.current) elbowRef.current.rotation.x = -1.05 + Math.cos(t * 1.05) * 0.3;
+    if (baseRef.current) baseRef.current.rotation.y = Math.sin(t * 0.6) * 0.65;
+    if (shoulderRef.current) shoulderRef.current.rotation.x = 0.36 + Math.sin(t * 0.9) * 0.2;
+    if (elbowRef.current) elbowRef.current.rotation.x = -1.02 + Math.cos(t * 1.05) * 0.24;
     if (propRef.current) propRef.current.rotation.y = t * 0.8;
   });
 
@@ -98,6 +98,69 @@ function HeroFoundryArmAsset({
       <primitive object={scene} />
       <pointLight position={[0, 2.2, 0.8]} color="#5cb3ff" intensity={3.2} distance={8} decay={2} />
     </group>
+  );
+}
+
+const BEAM_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    vUv = uv;
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewNormal = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mvPos.xyz);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const BEAM_FRAGMENT_SHADER = /* glsl */ `
+  uniform float uTime;
+  varying vec2 vUv;
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    float bottomFade = smoothstep(0.0, 0.08, vUv.y);
+    float topFade = pow(1.0 - smoothstep(0.06, 0.98, vUv.y), 1.65);
+    float ndotv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0);
+    float edgeFade = pow(ndotv, 2.3);
+    float flicker = 0.86 + 0.09 * sin(uTime * 1.65) + 0.05 * sin(uTime * 4.7 + vUv.y * 5.0);
+
+    vec3 innerCol = vec3(0.42, 0.78, 1.0);
+    vec3 outerCol = vec3(0.08, 0.46, 1.0);
+    vec3 col = mix(outerCol, innerCol, pow(ndotv, 1.2) * (1.0 - vUv.y * 0.5));
+
+    float alpha = bottomFade * topFade * edgeFade * flicker * 0.72;
+    gl_FragColor = vec4(col * alpha, alpha);
+  }
+`;
+
+function SignalTowerBeam() {
+  const matRef = useRef<THREE.ShaderMaterial>(null);
+  const uniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
+
+  useFrame((state) => {
+    if (matRef.current) {
+      matRef.current.uniforms.uTime.value = state.clock.getElapsedTime();
+    }
+  });
+
+  return (
+    <mesh position={[0, 29.2, 0]} renderOrder={4}>
+      <cylinderGeometry args={[0.14, 1.35, 34, 24, 1, true]} />
+      <shaderMaterial
+        ref={matRef}
+        vertexShader={BEAM_VERTEX_SHADER}
+        fragmentShader={BEAM_FRAGMENT_SHADER}
+        uniforms={uniforms}
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        side={THREE.FrontSide}
+      />
+    </mesh>
   );
 }
 
@@ -162,18 +225,7 @@ function HeroSignalTowerAsset({
   return (
     <group position={position} scale={scale}>
       <primitive object={towerScene} />
-      {/* Additive cone light shaft */}
-      <mesh position={[0, 28, 0]}>
-        <cylinderGeometry args={[0.25, 0.95, 30, 12, 1, true]} />
-        <meshBasicMaterial
-          color="#4ea8ff"
-          transparent
-          opacity={0.35}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+      <SignalTowerBeam />
       {pylonMeshes.body && (
         <instancedMesh
           ref={pylonBodyRef}
@@ -217,13 +269,13 @@ function ShowcaseStage({ isMobile, lod }: { isMobile: boolean; lod: "high" | "lo
     <>
       <HeroCoreAsset
         lod={lod}
-        position={isPortrait ? [-0.1, 2.95, 0] : [-3.65, 1.35, 0]}
-        scale={isPortrait ? 0.58 : 0.72}
+        position={isPortrait ? [-0.08, 3.38, 0] : [-3.65, 1.35, 0]}
+        scale={isPortrait ? 0.54 : 0.72}
       />
       <HeroFoundryArmAsset
         lod={lod}
-        position={isPortrait ? [-0.95, -0.45, 0.4] : [0.15, -0.35, 0.8]}
-        scale={isPortrait ? 0.78 : 1.15}
+        position={isPortrait ? [-0.95, -0.82, 0.4] : [0.15, -0.35, 0.8]}
+        scale={isPortrait ? 0.76 : 1.15}
       />
       <HeroSignalTowerAsset
         lod={lod}
@@ -251,13 +303,17 @@ export default function AssetShowcaseTest() {
       >
         <color attach="background" args={["#02040a"]} />
         <fogExp2 attach="fog" args={["#030714", 0.025]} />
-        <Environment resolution={128} frames={1}>
-          <Lightformer form="rect" intensity={2.4} color="#dcebff" scale={[12, 6, 1]} position={[0, 8, 2]} rotation={[Math.PI / 2, 0, 0]} />
-          <Lightformer form="rect" intensity={1.8} color="#2f84ff" scale={[10, 10, 1]} position={[-8, 2, -4]} rotation={[0, Math.PI / 2, 0]} />
+        <Environment resolution={256} frames={1}>
+          {/* Crisp overhead softbox + front-key + bilateral rim strips to graze brushed-silver edges */}
+          <Lightformer form="rect" intensity={2.6} color="#e6f2ff" scale={[14, 4, 1]} position={[0, 9, 3]} rotation={[Math.PI / 2, 0, 0]} />
+          <Lightformer form="rect" intensity={2.2} color="#b6daff" scale={[3.5, 11, 1]} position={[8, 3, 6]} rotation={[0, -Math.PI / 3, 0]} />
+          <Lightformer form="rect" intensity={2.4} color="#4aa3ff" scale={[3.5, 11, 1]} position={[-8, 3, -5]} rotation={[0, Math.PI / 2.6, 0]} />
+          <Lightformer form="rect" intensity={1.3} color="#7ab8ff" scale={[12, 2.5, 1]} position={[0, -6, 6]} rotation={[-Math.PI / 3, 0, 0]} />
         </Environment>
-        <ambientLight intensity={0.35} color="#8fb2e6" />
-        <directionalLight position={[6, 10, 8]} intensity={1.7} color="#e5f0ff" />
-        <directionalLight position={[-8, 4, -6]} intensity={1.0} color="#3a8dff" />
+        <ambientLight intensity={0.42} color="#8fb2e6" />
+        <directionalLight position={[6, 10, 8]} intensity={1.9} color="#eef6ff" />
+        <directionalLight position={[-7, 8, -9]} intensity={2.1} color="#9ad0ff" />
+        <directionalLight position={[5, 3, -8]} intensity={1.1} color="#3a8dff" />
         <Suspense fallback={null}>
           <ShowcaseStage isMobile={isMobile} lod={lod} />
         </Suspense>

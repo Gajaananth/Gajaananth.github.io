@@ -67,53 +67,56 @@ def shoot(cam, scene, loc, target, out_name):
 
 def main():
     os.makedirs(PREVIEWS_DIR, exist_ok=True)
+    targets = set(sys.argv[sys.argv.index("--") + 1 :]) if "--" in sys.argv else {"core", "arm", "tower"}
 
-    # 1. Core renders (front, 45°, close-up)
-    reset_scene()
-    mats = create_citadel_materials()
-    build_core_lod("high", mats)
-    cam = setup_studio_render(bpy.context.scene)
-    shoot(cam, bpy.context.scene, (0, -7.2, 0.1), (0, 0, 0), "core-front.png")
-    shoot(cam, bpy.context.scene, (5.2, -5.2, 2.2), (0, 0, 0), "core-45.png")
-    shoot(cam, bpy.context.scene, (1.8, -3.1, 0.6), (0, 0, 0), "core-closeup.png")
+    if "core" in targets:
+        # 1. Core renders (front, 45°, close-up)
+        reset_scene()
+        mats = create_citadel_materials()
+        build_core_lod("high", mats)
+        cam = setup_studio_render(bpy.context.scene)
+        shoot(cam, bpy.context.scene, (0, -7.2, 0.1), (0, 0, 0), "core-front.png")
+        shoot(cam, bpy.context.scene, (5.2, -5.2, 2.2), (0, 0, 0), "core-45.png")
+        shoot(cam, bpy.context.scene, (1.8, -3.1, 0.6), (0, 0, 0), "core-closeup.png")
 
-    # 2. Foundry Arm + Map-Pin Ring prop renders (front, 45°, close-up)
-    reset_scene()
-    mats = create_citadel_materials()
-    build_foundry_arm_lod("high", mats)
-    build_prop_map_pin_ring("high", mats)
-    # Attach prop cleanly under Socket_Payload for preview render
-    socket = bpy.data.objects["Socket_Payload"]
-    for o in bpy.data.collections["PropMapPinRing_high"].objects:
-        if not o.parent:
-            o.parent = socket
-            o.location = (0, 0, 0.08)
-    cam = setup_studio_render(bpy.context.scene)
-    shoot(cam, bpy.context.scene, (0, -5.2, 1.4), (0, 0, 1.3), "arm-front.png")
-    shoot(cam, bpy.context.scene, (3.8, -3.8, 2.2), (0, 0, 1.3), "arm-45.png")
-    shoot(cam, bpy.context.scene, (1.5, -2.0, 2.0), (0, 0.35, 1.65), "arm-closeup.png")
+    if "arm" in targets:
+        # 2. Foundry Arm + Map-Pin Ring prop renders (front, 45°, close-up)
+        reset_scene()
+        mats = create_citadel_materials()
+        build_foundry_arm_lod("high", mats)
+        build_prop_map_pin_ring("high", mats)
+        # Attach prop cleanly under Socket_Payload for preview render
+        socket = bpy.data.objects["Socket_Payload"]
+        for o in bpy.data.collections["PropMapPinRing_high"].objects:
+            if not o.parent:
+                o.parent = socket
+                o.location = (0, 0, 0.08)
+        cam = setup_studio_render(bpy.context.scene)
+        shoot(cam, bpy.context.scene, (0, -6.2, 1.55), (0, 0, 1.5), "arm-front.png")
+        shoot(cam, bpy.context.scene, (4.4, -4.4, 2.35), (0, 0, 1.5), "arm-45.png")
+        shoot(cam, bpy.context.scene, (1.7, -2.2, 1.9), (0, 0.25, 1.45), "arm-closeup.png")
 
-    # 3. Signal Tower + 4 Beacon Pylons renders (front, 45°, close-up)
-    reset_scene()
-    mats = create_citadel_materials()
-    build_signal_tower_lod("high", mats)
-    build_beacon_pylon_lod("high", mats)
-    base_pylon = [o for o in bpy.data.collections["BeaconPylon_high"].objects if not o.parent]
-    for i in range(4):
-        ang = (i / 4) * math.pi * 2 + math.pi * 0.25
-        px, py = math.cos(ang) * 5.6, math.sin(ang) * 5.6
+    if "tower" in targets:
+        # 3. Signal Tower + 4 Beacon Pylons renders (front, 45°, close-up)
+        reset_scene()
+        mats = create_citadel_materials()
+        build_signal_tower_lod("high", mats)
+        build_beacon_pylon_lod("high", mats)
+        base_pylon = [o for o in bpy.data.collections["BeaconPylon_high"].objects if not o.parent]
+        for i in range(4):
+            ang = (i / 4) * math.pi * 2 + math.pi * 0.25
+            px, py = math.cos(ang) * 5.6, math.sin(ang) * 5.6
+            for src in base_pylon:
+                dup = src.copy()
+                dup.data = src.data
+                bpy.context.scene.collection.objects.link(dup)
+                dup.location = (px, py, 0.0)
         for src in base_pylon:
-            dup = src.copy()
-            dup.data = src.data
-            bpy.context.scene.collection.objects.link(dup)
-            dup.location = (px, py, 0.0)
-    # Hide original origin pylon
-    for src in base_pylon:
-        src.hide_render = True
-    cam = setup_studio_render(bpy.context.scene)
-    shoot(cam, bpy.context.scene, (0, -24.5, 7.5), (0, 0, 7.2), "tower-front.png")
-    shoot(cam, bpy.context.scene, (16.5, -18.5, 10.5), (0, 0, 7.0), "tower-45.png")
-    shoot(cam, bpy.context.scene, (4.8, -6.4, 13.4), (0, 0, 11.4), "tower-closeup.png")
+            src.hide_render = True
+        cam = setup_studio_render(bpy.context.scene)
+        shoot(cam, bpy.context.scene, (0, -24.5, 7.5), (0, 0, 7.2), "tower-front.png")
+        shoot(cam, bpy.context.scene, (16.5, -18.5, 10.5), (0, 0, 7.0), "tower-45.png")
+        shoot(cam, bpy.context.scene, (4.8, -6.4, 13.4), (0, 0, 11.4), "tower-closeup.png")
 
 
 if __name__ == "__main__":
