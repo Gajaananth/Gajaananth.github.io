@@ -14,3 +14,4 @@ export function useMediaQuery(query: string): boolean {
 }
 export const useIsMobile = () => useMediaQuery("(max-width: 720px)");
 export const useIsTablet = () => useMediaQuery("(max-width: 1080px)");
+export const useIsLowTierDevice = () => useMediaQuery("(max-width: 767px), (pointer: coarse)");

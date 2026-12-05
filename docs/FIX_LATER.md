@@ -14,3 +14,4 @@
 - **Garden filament spanning**: In Phase 3A, orient & scale instanced `Garden_Filament` segments dynamically between `skillCategories` cluster node world positions.
 - **Tending Arm resting pose lighting**: Calibrate secondary fill around `Garden_TendingArm` wrist joint and align skyline silhouette horizon Y-offsets behind `Long Bridge`.
 - **Tower fallback still light shaft**: Optionally composite additive beam shader glow or soft cone volume mesh into `tower-{landscape,portrait}.webp` if stronger horizon ray visibility is desired for fallback tier.
+- **Checkpoint 1 visual tuning (post-integration)**: Slightly boost `Core_Heart_Glow` emissive strength inside Hero camera angle (`+0.35`) and refine Foundry portrait vault card margin vs overhead truss framing.

@@ -1,7 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
-import { useIsMobile } from "../hooks/useMediaQuery";
+import { useIsLowTierDevice, useIsMobile } from "../hooks/useMediaQuery";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 import { detectWebGL } from "../utils/webgl";
 import {
@@ -10,8 +10,9 @@ import {
   resolveStationProgress,
   setActiveStation,
 } from "../components/3d/citadel/citadelSpline";
+import CitadelGreyboxScene from "../components/3d/citadel/CitadelGreyboxScene";
 
-const CitadelGreyboxScene = lazy(() => import("../components/3d/citadel/CitadelGreyboxScene"));
+const CitadelScene = lazy(() => import("../components/3d/citadel/CitadelScene"));
 
 class WebGLErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { hasError: boolean }> {
   state = { hasError: false };
@@ -29,6 +30,8 @@ function FallbackSanctuary() {
 
 export default function GlobalCanvas() {
   const isMobile = useIsMobile();
+  const isLowTier = useIsLowTierDevice();
+  const lowMode = isMobile || isLowTier;
   const reducedMotion = useReducedMotion();
   const [webglReady] = useState(() => detectWebGL());
   const [contextLost, setContextLost] = useState(false);
@@ -95,14 +98,14 @@ export default function GlobalCanvas() {
       <WebGLErrorBoundary fallback={<FallbackSanctuary />}>
         <Canvas
           camera={{ position: [0.35, 0.75, 11.4], fov: isMobile ? 56 : 45, near: 0.1, far: 250 }}
-          dpr={isMobile ? [1, 1.25] : [1, 1.75]}
+          dpr={lowMode ? [1, 1.25] : [1, 1.75]}
           frameloop={tabHidden ? "never" : "always"}
           eventSource={eventSource}
           eventPrefix="client"
           gl={{
-            antialias: !isMobile,
+            antialias: !lowMode,
             alpha: false,
-            powerPreference: isMobile ? "low-power" : "high-performance",
+            powerPreference: lowMode ? "low-power" : "high-performance",
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.12,
           }}
@@ -113,8 +116,8 @@ export default function GlobalCanvas() {
             });
           }}
         >
-          <Suspense fallback={null}>
-            <CitadelGreyboxScene isMobile={isMobile} reducedMotion={reducedMotion} />
+          <Suspense fallback={<CitadelGreyboxScene isMobile={lowMode} reducedMotion={reducedMotion} />}>
+            <CitadelScene isMobile={isMobile} isLowTier={isLowTier} reducedMotion={reducedMotion} />
           </Suspense>
         </Canvas>
       </WebGLErrorBoundary>
