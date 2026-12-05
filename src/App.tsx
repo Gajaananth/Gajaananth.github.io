@@ -4,6 +4,7 @@ import CustomCursor from "./ui/CustomCursor";
 import ScrollProgress from "./ui/ScrollProgress";
 import Navbar from "./ui/Navbar";
 import GlobalCanvas from "./ui/GlobalCanvas";
+import StationHud from "./ui/StationHud";
 import LoreInterlude from "./ui/LoreInterlude";
 import Hero from "./sections/Hero";
 import About from "./sections/About";
@@ -29,6 +30,7 @@ export default function App() {
       <ScrollProgress />
       <GlobalCanvas />
       <Navbar />
+      <StationHud />
       <main>
         <Hero />
         <LoreInterlude chapterKey="about" />

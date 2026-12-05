@@ -3,27 +3,15 @@ import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
 import { useIsMobile } from "../hooks/useMediaQuery";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { detectWebGL } from "../utils/webgl";
 import {
-  CITADEL_CHAPTERS,
   citadelState,
-  mapScrollToSplineT,
-  type SectionKnot,
+  computeStationKnots,
+  resolveStationProgress,
+  setActiveStation,
 } from "../components/3d/citadel/citadelSpline";
 
 const CitadelGreyboxScene = lazy(() => import("../components/3d/citadel/CitadelGreyboxScene"));
-
-function detectWebGL(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const canvas = document.createElement("canvas");
-    return !!(
-      window.WebGLRenderingContext &&
-      (canvas.getContext("webgl2") || canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
-    );
-  } catch {
-    return false;
-  }
-}
 
 class WebGLErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { hasError: boolean }> {
   state = { hasError: false };
@@ -39,36 +27,6 @@ function FallbackSanctuary() {
   return <div className="universe-fallback" aria-hidden="true" />;
 }
 
-function computeSectionKnots(): SectionKnot[] {
-  const docHeight = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-  const count = CITADEL_CHAPTERS.length;
-  const knots: SectionKnot[] = [];
-
-  const totalWaypoints = count; // CITADEL_CHAPTERS index 1..N-1 follow the inserted Hero->About arc waypoint
-  CITADEL_CHAPTERS.forEach((chapter, idx) => {
-    const el = document.getElementById(chapter.sectionId);
-    const splineT = idx === 0 ? 0 : (idx + 1) / totalWaypoints;
-    if (!el) {
-      knots.push({ scrollNorm: splineT, splineT });
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    const topAbs = rect.top + window.scrollY;
-    // Focus near top-third of each section so hero/tall grids arrive cleanly in frame
-    const focusY = idx === 0 ? 0 : Math.max(0, topAbs - window.innerHeight * 0.12);
-    const scrollNorm = Math.max(0, Math.min(1, focusY / docHeight));
-    knots.push({ scrollNorm, splineT });
-  });
-
-  // Guarantee monotonic order
-  for (let i = 1; i < knots.length; i++) {
-    if (knots[i].scrollNorm <= knots[i - 1].scrollNorm) {
-      knots[i].scrollNorm = Math.min(1, knots[i - 1].scrollNorm + 0.01);
-    }
-  }
-  return knots;
-}
-
 export default function GlobalCanvas() {
   const isMobile = useIsMobile();
   const reducedMotion = useReducedMotion();
@@ -82,19 +40,21 @@ export default function GlobalCanvas() {
   );
 
   useEffect(() => {
-    let knots = computeSectionKnots();
+    let knots = computeStationKnots();
     let raf = 0;
 
     const syncScroll = () => {
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       const scrollNorm = docHeight > 0 ? Math.max(0, Math.min(1, window.scrollY / docHeight)) : 0;
+      const { splineT, activeIndex } = resolveStationProgress(scrollNorm, knots);
       citadelState.scrollProgress = scrollNorm;
-      citadelState.splineT = mapScrollToSplineT(scrollNorm, knots);
+      citadelState.splineT = splineT;
+      setActiveStation(activeIndex);
       raf = 0;
     };
 
     const recalcKnots = () => {
-      knots = computeSectionKnots();
+      knots = computeStationKnots();
       syncScroll();
     };
 
@@ -134,7 +94,7 @@ export default function GlobalCanvas() {
     <div className="global-ambient" aria-hidden="true">
       <WebGLErrorBoundary fallback={<FallbackSanctuary />}>
         <Canvas
-          camera={{ position: [1.35, 0.75, 10.6], fov: isMobile ? 56 : 45, near: 0.1, far: 240 }}
+          camera={{ position: [0.35, 0.75, 11.4], fov: isMobile ? 56 : 45, near: 0.1, far: 250 }}
           dpr={isMobile ? [1, 1.25] : [1, 1.75]}
           frameloop={tabHidden ? "never" : "always"}
           eventSource={eventSource}
@@ -144,7 +104,7 @@ export default function GlobalCanvas() {
             alpha: false,
             powerPreference: isMobile ? "low-power" : "high-performance",
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.1,
+            toneMappingExposure: 1.12,
           }}
           onCreated={({ gl }) => {
             gl.domElement.addEventListener("webglcontextlost", (e) => {

@@ -2,10 +2,11 @@ import { useEffect } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
+import type { ChapterId } from "../data/stations";
 
 gsap.registerPlugin(ScrollTrigger);
 
-const SECTION_IDS = ["hero", "about", "projects", "skills", "badges", "experience", "contact"];
+const SECTION_IDS: ChapterId[] = ["hero", "about", "projects", "skills", "badges", "experience", "contact"];
 
 export function useUniverseMotion(ready: boolean, reducedMotion: boolean) {
   useEffect(() => {

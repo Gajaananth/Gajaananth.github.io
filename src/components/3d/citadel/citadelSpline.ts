@@ -1,169 +1,145 @@
 import * as THREE from "three";
+import { CITADEL_STATIONS, type ChapterId, type StationMeta } from "../../../data/stations";
 
-export interface ChapterKeyframe {
-  id: string;
-  sectionId: string;
-  landscapePos: [number, number, number];
-  landscapeLook: [number, number, number];
-  landscapeFov: number;
-  portraitPos: [number, number, number];
-  portraitLook: [number, number, number];
-  portraitFov: number;
-  fogColor: string;
-  fogDensity: number;
+export interface StationKnot {
+  stationIndex: number;
+  startNorm: number;
+  endNorm: number;
+  splineT: number;
 }
 
-export const CITADEL_CHAPTERS: ChapterKeyframe[] = [
-  {
-    id: "hero",
-    sectionId: "hero",
-    landscapePos: [0.35, 0.75, 11.4],
-    landscapeLook: [-1.55, 0.35, 0],
-    landscapeFov: 45,
-    portraitPos: [0, 1.15, 13.4],
-    portraitLook: [0, 0.15, 0],
-    portraitFov: 56,
-    fogColor: "#030714",
-    fogDensity: 0.023,
-  },
-  {
-    id: "about",
-    sectionId: "about",
-    landscapePos: [-1.4, 1.75, -7.8],
-    landscapeLook: [0, 1.05, -21.0],
-    landscapeFov: 45,
-    portraitPos: [0, 2.05, -8.5],
-    portraitLook: [0, 1.0, -21.0],
-    portraitFov: 55,
-    fogColor: "#040917",
-    fogDensity: 0.022,
-  },
-  {
-    id: "projects",
-    sectionId: "projects",
-    landscapePos: [-1.9, 1.85, -31.5],
-    landscapeLook: [0.3, 0.75, -45.5],
-    landscapeFov: 46,
-    portraitPos: [0, 2.55, -32.0],
-    portraitLook: [0, 0.6, -46.0],
-    portraitFov: 58,
-    fogColor: "#030816",
-    fogDensity: 0.019,
-  },
-  {
-    id: "skills",
-    sectionId: "skills",
-    landscapePos: [1.75, 1.55, -60.5],
-    landscapeLook: [0, 1.0, -71.5],
-    landscapeFov: 46,
-    portraitPos: [0, 2.0, -61.0],
-    portraitLook: [0, 0.9, -71.5],
-    portraitFov: 56,
-    fogColor: "#040c1f",
-    fogDensity: 0.018,
-  },
-  {
-    id: "badges",
-    sectionId: "badges",
-    landscapePos: [-0.85, 1.25, -80.5],
-    landscapeLook: [0, 0.95, -92.5],
-    landscapeFov: 45,
-    portraitPos: [0, 1.45, -81.0],
-    portraitLook: [0, 0.85, -92.5],
-    portraitFov: 55,
-    fogColor: "#040918",
-    fogDensity: 0.019,
-  },
-  {
-    id: "experience",
-    sectionId: "experience",
-    landscapePos: [0.65, 1.6, -98.0],
-    landscapeLook: [0, 1.9, -124.0],
-    landscapeFov: 46,
-    portraitPos: [0, 2.05, -98.5],
-    portraitLook: [0, 1.8, -124.0],
-    portraitFov: 57,
-    fogColor: "#030713",
-    fogDensity: 0.016,
-  },
-  {
-    id: "contact",
-    sectionId: "contact",
-    landscapePos: [-1.6, 2.3, -126.5],
-    landscapeLook: [-0.4, 5.2, -146.0],
-    landscapeFov: 48,
-    portraitPos: [0, 2.6, -124.0],
-    portraitLook: [0, 5.4, -146.0],
-    portraitFov: 58,
-    fogColor: "#030611",
-    fogDensity: 0.013,
-  },
-];
+type StationListener = (stationIndex: number, station: StationMeta) => void;
+const listeners = new Set<StationListener>();
 
 export const citadelState = {
   scrollProgress: 0,
   splineT: 0,
-  activeChapterId: "hero",
-  hoveredProjectIndex: -1,
+  activeStationIndex: 0,
+  activeChapterId: "hero" as ChapterId,
   hoveredSkillCategory: null as string | null,
   flyBoostUntil: 0,
-  introDone: false,
 };
 
-export interface SectionKnot {
-  scrollNorm: number;
-  splineT: number;
+export function subscribeStationChange(fn: StationListener) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+export function setActiveStation(index: number) {
+  const clamped = Math.max(0, Math.min(CITADEL_STATIONS.length - 1, index));
+  if (clamped !== citadelState.activeStationIndex) {
+    citadelState.activeStationIndex = clamped;
+    citadelState.activeChapterId = CITADEL_STATIONS[clamped].chapterId;
+    const station = CITADEL_STATIONS[clamped];
+    listeners.forEach((fn) => fn(clamped, station));
+  }
 }
 
 /**
- * Maps real DOM scroll progress [0..1] across measured section midpoints
- * to normalized spline parameter [0..1], ensuring the camera hits every
- * chapter's hero composition regardless of screen height or portrait stacking.
+ * Smooth ease-in-hold-out dwell curve inside a single station's scroll band [0..1].
+ * Camera arrives near u=0.2, holds gently across u=0.25..0.75 while the visitor reads,
+ * and glides to the next station across u=0.75..1.0 without hijacking scroll.
  */
-export function mapScrollToSplineT(scrollNorm: number, knots: SectionKnot[]): number {
-  if (knots.length < 2) return Math.max(0, Math.min(1, scrollNorm));
-  if (scrollNorm <= knots[0].scrollNorm) {
-    const span = Math.max(0.0001, knots[0].scrollNorm);
-    return THREE.MathUtils.lerp(0, knots[0].splineT, scrollNorm / span);
+function dwellCurve(u: number): number {
+  const t = Math.max(0, Math.min(1, u));
+  if (t < 0.25) {
+    const p = t / 0.25;
+    return 0.45 * (1 - Math.pow(1 - p, 2));
   }
-  for (let i = 0; i < knots.length - 1; i++) {
-    const a = knots[i];
-    const b = knots[i + 1];
-    if (scrollNorm <= b.scrollNorm) {
-      const local = (scrollNorm - a.scrollNorm) / Math.max(0.0001, b.scrollNorm - a.scrollNorm);
-      return THREE.MathUtils.lerp(a.splineT, b.splineT, local);
+  if (t < 0.75) {
+    const p = (t - 0.25) / 0.5;
+    return 0.45 + p * 0.1;
+  }
+  const p = (t - 0.75) / 0.25;
+  return 0.55 + 0.45 * (p * p);
+}
+
+export function computeStationKnots(): StationKnot[] {
+  const docHeight = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  const totalWaypoints = CITADEL_STATIONS.length; // +1 inserted Hero->Archive arc waypoint => total length = N + 1, max idx = N
+
+  // Group stations by sectionId to measure each section's DOM scroll span
+  const sectionBounds = new Map<string, { startNorm: number; endNorm: number; count: number }>();
+  CITADEL_STATIONS.forEach((st) => {
+    const existing = sectionBounds.get(st.sectionId);
+    if (existing) {
+      existing.count += 1;
+      return;
+    }
+    const el = document.getElementById(st.sectionId);
+    if (!el) {
+      sectionBounds.set(st.sectionId, { startNorm: 0, endNorm: 1, count: 1 });
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const topAbs = Math.max(0, rect.top + window.scrollY);
+    const height = Math.max(window.innerHeight * 0.5, rect.height);
+    const startNorm = Math.max(0, Math.min(1, topAbs / docHeight));
+    const endNorm = Math.max(startNorm + 0.005, Math.min(1, (topAbs + height - window.innerHeight * 0.35) / docHeight));
+    sectionBounds.set(st.sectionId, { startNorm, endNorm, count: 1 });
+  });
+
+  const knots: StationKnot[] = [];
+  CITADEL_STATIONS.forEach((st, idx) => {
+    const bounds = sectionBounds.get(st.sectionId)!;
+    const slice = (bounds.endNorm - bounds.startNorm) / Math.max(1, st.totalInChapter);
+    const startNorm = idx === 0 ? 0 : bounds.startNorm + st.indexInChapter * slice;
+    const endNorm =
+      idx === CITADEL_STATIONS.length - 1
+        ? 1
+        : bounds.startNorm + (st.indexInChapter + 1) * slice;
+    // Station 0 is waypoint 0; station 1+ follow the inserted Hero->Archive arc waypoint
+    const splineT = idx === 0 ? 0 : (idx + 1) / totalWaypoints;
+    knots.push({ stationIndex: idx, startNorm, endNorm, splineT });
+  });
+
+  return knots;
+}
+
+export function resolveStationProgress(
+  scrollNorm: number,
+  knots: StationKnot[],
+): { splineT: number; activeIndex: number } {
+  if (knots.length === 0) return { splineT: 0, activeIndex: 0 };
+
+  for (let i = 0; i < knots.length; i++) {
+    const k = knots[i];
+    if (scrollNorm <= k.endNorm || i === knots.length - 1) {
+      const span = Math.max(0.0001, k.endNorm - k.startNorm);
+      const u = Math.max(0, Math.min(1, (scrollNorm - k.startNorm) / span));
+      const prevT = i === 0 ? k.splineT : (knots[i - 1].splineT + k.splineT) * 0.5;
+      const nextT = i === knots.length - 1 ? k.splineT : (k.splineT + knots[i + 1].splineT) * 0.5;
+      const eased = dwellCurve(u);
+      const splineT = THREE.MathUtils.lerp(prevT, nextT, eased);
+      return { splineT, activeIndex: i };
     }
   }
-  const last = knots[knots.length - 1];
-  const tailSpan = Math.max(0.0001, 1 - last.scrollNorm);
-  return THREE.MathUtils.lerp(last.splineT, 1, Math.min(1, (scrollNorm - last.scrollNorm) / tailSpan));
+
+  return { splineT: 1, activeIndex: knots.length - 1 };
 }
 
 export function buildCitadelSplines(isPortrait: boolean) {
-  const posPoints = CITADEL_CHAPTERS.map((c) => {
+  const posPoints = CITADEL_STATIONS.map((c) => {
     const [x, y, z] = isPortrait ? c.portraitPos : c.landscapePos;
     return new THREE.Vector3(x, y, z);
   });
-  // Insert an elevated corridor waypoint between Hero (Z=11.4..13.4) and About (Z=-8)
-  // so the camera rises cleanly over the Core armillary instead of slicing through its center.
+  // Elevated arc waypoint between Hero (Z: 11.4..13.4) and Archive Gate (Z: -7)
   posPoints.splice(
     1,
     0,
-    isPortrait ? new THREE.Vector3(0, 3.1, 2.2) : new THREE.Vector3(-2.6, 2.35, 2.4),
+    isPortrait ? new THREE.Vector3(0, 2.9, 2.5) : new THREE.Vector3(-2.3, 2.3, 2.6),
   );
 
-  const lookPoints = CITADEL_CHAPTERS.map((c) => {
+  const lookPoints = CITADEL_STATIONS.map((c) => {
     const [x, y, z] = isPortrait ? c.portraitLook : c.landscapeLook;
     return new THREE.Vector3(x, y, z);
   });
-  lookPoints.splice(
-    1,
-    0,
-    isPortrait ? new THREE.Vector3(0, 0.9, -12.0) : new THREE.Vector3(0, 0.95, -12.0),
-  );
+  lookPoints.splice(1, 0, new THREE.Vector3(0, 1.0, -9.0));
 
   return {
-    positionCurve: new THREE.CatmullRomCurve3(posPoints, false, "catmullrom", 0.45),
-    lookCurve: new THREE.CatmullRomCurve3(lookPoints, false, "catmullrom", 0.45),
+    positionCurve: new THREE.CatmullRomCurve3(posPoints, false, "catmullrom", 0.4),
+    lookCurve: new THREE.CatmullRomCurve3(lookPoints, false, "catmullrom", 0.4),
   };
 }
