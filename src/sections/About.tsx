@@ -1,11 +1,12 @@
-import { Suspense } from "react";
-import { Canvas } from "@react-three/fiber";
+import { useState } from "react";
 import RevealOnScroll from "../ui/RevealOnScroll";
 import GlassPanel from "../ui/GlassPanel";
-import TechOrbit from "../components/3d/TechOrbit";
 import { projects } from "../data/projects";
+import { techStack } from "../data/skills";
 
 export default function About() {
+  const [hoveredTech, setHoveredTech] = useState<string | null>(null);
+
   return (
     <section id="about" className="section">
       <div className="container">
@@ -36,13 +37,38 @@ export default function About() {
           </RevealOnScroll>
 
           <RevealOnScroll delay={120}>
-            <GlassPanel className="about-3d-panel" tilt={false}>
-              <Canvas camera={{ position: [0, 0, 6], fov: 45 }} dpr={[1, 1]} gl={{ antialias: false, alpha: true, powerPreference: "low-power" }}>
-                <Suspense fallback={null}>
-                  <ambientLight intensity={0.6} />
-                  <TechOrbit />
-                </Suspense>
-              </Canvas>
+            <GlassPanel className="about-3d-panel about-observatory" tilt={false}>
+              <div className="observatory-rings" aria-hidden="true">
+                <span className="obs-ring obs-ring-a" />
+                <span className="obs-ring obs-ring-b" />
+                <span className="obs-ring obs-ring-c" />
+                <span className="obs-core-mark" />
+              </div>
+
+              <div className="observatory-header">
+                <span className="observatory-label">Core Stack</span>
+                <span className="observatory-active">{hoveredTech ?? "Architecture"}</span>
+              </div>
+
+              <div className="observatory-nodes" role="list" aria-label="Core technologies">
+                {techStack.map((tech, idx) => (
+                  <button
+                    key={tech}
+                    type="button"
+                    role="listitem"
+                    className={`observatory-node ${hoveredTech === tech ? "active" : ""}`}
+                    style={{ "--node-index": idx } as React.CSSProperties}
+                    onClick={() => setHoveredTech((prev) => (prev === tech ? null : tech))}
+                    onMouseEnter={() => setHoveredTech(tech)}
+                    onFocus={() => setHoveredTech(tech)}
+                    onMouseLeave={() => setHoveredTech(null)}
+                    onBlur={() => setHoveredTech(null)}
+                  >
+                    <span className="observatory-node-dot" aria-hidden="true" />
+                    <span>{tech}</span>
+                  </button>
+                ))}
+              </div>
             </GlassPanel>
           </RevealOnScroll>
         </div>

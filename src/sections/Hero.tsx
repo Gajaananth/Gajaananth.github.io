@@ -15,10 +15,9 @@ export default function Hero() {
           <h1 className="hero-name-wrap">
             <span className="hero-name gradient-text">GAJAANANTH</span>
             {!reducedMotion && (
-              <>
-                <span className="hero-name hero-name-fx" aria-hidden="true">GAJAANANTH</span>
-                <span className="hero-name hero-name-scan" aria-hidden="true">GAJAANANTH</span>
-              </>
+              <span className="hero-name hero-name-scan" aria-hidden="true">
+                GAJAANANTH
+              </span>
             )}
           </h1>
           <p className="hero-role">Building AI powered web, mobile, and business software.</p>
@@ -29,6 +28,7 @@ export default function Hero() {
         </div>
 
         <div className="hero-visual">
+          <div className="hero-portrait-aura" aria-hidden="true" />
           <img
             src={heroPortrait}
             alt="Gajaananth, AI Engineer and Software Builder, sitting in a chair holding a mug"

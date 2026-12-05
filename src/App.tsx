@@ -12,9 +12,15 @@ import Skills from "./sections/Skills";
 import Badges from "./sections/Badges";
 import Contact from "./sections/Contact";
 import Footer from "./sections/Footer";
+import { useReducedMotion } from "./hooks/useReducedMotion";
+import { useUniverseMotion } from "./hooks/useUniverseMotion";
 
 export default function App() {
   const [loading, setLoading] = useState(true);
+  const reducedMotion = useReducedMotion();
+
+  useUniverseMotion(!loading, reducedMotion);
+
   return (
     <>
       {loading && <LoadingScreen onDone={() => setLoading(false)} />}
