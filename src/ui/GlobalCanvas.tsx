@@ -1,9 +1,22 @@
-import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import {
+  Component,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
-import { useIsLowTierDevice, useIsMobile } from "../hooks/useMediaQuery";
+import { useIsMobile } from "../hooks/useMediaQuery";
 import { useReducedMotion } from "../hooks/useReducedMotion";
-import { detectWebGL } from "../utils/webgl";
+import {
+  reportWebGLContextLost,
+  reportWebGLContextRestored,
+  useQualityTier,
+} from "../lib/qualityTier";
 import {
   citadelState,
   computeStationKnots,
@@ -11,10 +24,14 @@ import {
   setActiveStation,
 } from "../components/3d/citadel/citadelSpline";
 import CitadelGreyboxScene from "../components/3d/citadel/CitadelGreyboxScene";
+import FallbackStillsBackdrop from "./FallbackStillsBackdrop";
 
 const CitadelScene = lazy(() => import("../components/3d/citadel/CitadelScene"));
 
-class WebGLErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { hasError: boolean }> {
+class WebGLErrorBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { hasError: boolean }
+> {
   state = { hasError: false };
   static getDerivedStateFromError() {
     return { hasError: true };
@@ -24,23 +41,33 @@ class WebGLErrorBoundary extends Component<{ fallback: ReactNode; children: Reac
   }
 }
 
-function FallbackSanctuary() {
-  return <div className="universe-fallback" aria-hidden="true" />;
-}
-
 export default function GlobalCanvas() {
   const isMobile = useIsMobile();
-  const isLowTier = useIsLowTierDevice();
-  const lowMode = isMobile || isLowTier;
   const reducedMotion = useReducedMotion();
-  const [webglReady] = useState(() => detectWebGL());
-  const [contextLost, setContextLost] = useState(false);
+  const {
+    tier,
+    override,
+    spec,
+    lowStruggling,
+    contextLost,
+    repeatedContextLoss,
+  } = useQualityTier();
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const [tabHidden, setTabHidden] = useState(
     () => typeof document !== "undefined" && document.visibilityState === "hidden",
   );
+  const [canvasInView, setCanvasInView] = useState(true);
+  const [crossfading, setCrossfading] = useState(false);
   const [eventSource] = useState<HTMLElement | undefined>(() =>
     typeof document !== "undefined" ? (document.getElementById("root") ?? document.body) : undefined,
   );
+
+  const triggerChapterCrossfade = useCallback(() => {
+    setCrossfading(true);
+    window.setTimeout(() => setCrossfading(false), 320);
+  }, []);
 
   useEffect(() => {
     let knots = computeStationKnots();
@@ -70,6 +97,16 @@ export default function GlobalCanvas() {
     const ro = new ResizeObserver(recalcKnots);
     ro.observe(document.body);
 
+    const container = containerRef.current;
+    const io =
+      container && typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            ([entry]) => setCanvasInView(entry.isIntersecting || entry.intersectionRatio > 0),
+            { threshold: 0.01 },
+          )
+        : null;
+    if (io && container) io.observe(container);
+
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", recalcKnots, { passive: true });
     window.addEventListener("orientationchange", recalcKnots, { passive: true });
@@ -77,6 +114,7 @@ export default function GlobalCanvas() {
 
     return () => {
       ro.disconnect();
+      io?.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", recalcKnots);
       window.removeEventListener("orientationchange", recalcKnots);
@@ -85,42 +123,80 @@ export default function GlobalCanvas() {
     };
   }, []);
 
-  if (!webglReady || contextLost) {
-    return (
-      <div className="global-ambient" aria-hidden="true">
-        <FallbackSanctuary />
-      </div>
-    );
-  }
+  const showFallbackOnly = tier === "fallback" || repeatedContextLoss;
+  const cap30Fps = tier === "low" && lowStruggling && !reducedMotion;
+  const frameloop: "always" | "demand" | "never" =
+    tabHidden || !canvasInView || contextLost
+      ? "never"
+      : reducedMotion || cap30Fps
+        ? "demand"
+        : "always";
+
+  const attachContextHandlers = useCallback((el: HTMLCanvasElement) => {
+    if (canvasElRef.current === el) return;
+    canvasElRef.current = el;
+    el.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      reportWebGLContextLost();
+    });
+    el.addEventListener("webglcontextrestored", () => {
+      reportWebGLContextRestored();
+    });
+  }, []);
+
+  const fallbackEl = <FallbackStillsBackdrop reducedMotion={reducedMotion} tier={tier} />;
 
   return (
-    <div className="global-ambient" aria-hidden="true">
-      <WebGLErrorBoundary fallback={<FallbackSanctuary />}>
-        <Canvas
-          camera={{ position: [0.35, 0.75, 11.4], fov: isMobile ? 56 : 45, near: 0.1, far: 250 }}
-          dpr={lowMode ? [1, 1.25] : [1, 1.75]}
-          frameloop={tabHidden ? "never" : "always"}
-          eventSource={eventSource}
-          eventPrefix="client"
-          gl={{
-            antialias: !lowMode,
-            alpha: false,
-            powerPreference: lowMode ? "low-power" : "high-performance",
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.12,
-          }}
-          onCreated={({ gl }) => {
-            gl.domElement.addEventListener("webglcontextlost", (e) => {
-              e.preventDefault();
-              setContextLost(true);
-            });
-          }}
-        >
-          <Suspense fallback={<CitadelGreyboxScene isMobile={lowMode} reducedMotion={reducedMotion} />}>
-            <CitadelScene isMobile={isMobile} isLowTier={isLowTier} reducedMotion={reducedMotion} />
-          </Suspense>
-        </Canvas>
-      </WebGLErrorBoundary>
+    <div ref={containerRef} className="global-ambient" aria-hidden="true">
+      {showFallbackOnly ? (
+        fallbackEl
+      ) : (
+        <WebGLErrorBoundary fallback={fallbackEl}>
+          <Canvas
+            camera={{ position: [0.35, 0.75, 11.4], fov: isMobile ? 56 : 45, near: 0.1, far: 250 }}
+            dpr={spec.effectiveDpr}
+            frameloop={frameloop}
+            eventSource={eventSource}
+            eventPrefix="client"
+            gl={{
+              antialias: spec.antialias,
+              alpha: false,
+              powerPreference: tier === "low" ? "low-power" : "high-performance",
+              toneMapping: THREE.ACESFilmicToneMapping,
+              toneMappingExposure: 1.12,
+            }}
+            onCreated={({ gl }) => {
+              attachContextHandlers(gl.domElement);
+            }}
+          >
+            <Suspense
+              fallback={
+                <CitadelGreyboxScene
+                  isMobile={tier === "low" || isMobile}
+                  reducedMotion={reducedMotion}
+                />
+              }
+            >
+              <CitadelScene
+                spec={spec}
+                isMobile={isMobile}
+                reducedMotion={reducedMotion}
+                autoAdapt={override === "auto"}
+                cap30Fps={cap30Fps}
+                onChapterCrossfade={triggerChapterCrossfade}
+              />
+            </Suspense>
+          </Canvas>
+          {contextLost && (
+            <div className="context-lost-overlay">
+              {fallbackEl}
+            </div>
+          )}
+        </WebGLErrorBoundary>
+      )}
+      {reducedMotion && (
+        <div className={`reduced-motion-crossfade ${crossfading ? "active" : ""}`} />
+      )}
     </div>
   );
 }

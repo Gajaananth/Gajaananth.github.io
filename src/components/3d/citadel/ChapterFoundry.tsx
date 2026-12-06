@@ -230,6 +230,7 @@ interface ChapterFoundryProps {
   activeStationId: string;
   activeStationInChapter: number;
   reducedMotion: boolean;
+  reducedInstances?: boolean;
 }
 
 export default function ChapterFoundry({
@@ -238,9 +239,10 @@ export default function ChapterFoundry({
   activeStationId,
   activeStationInChapter,
   reducedMotion,
+  reducedInstances,
 }: ChapterFoundryProps) {
   const gltf = useGLTF(getBundleUrl("foundry", lod));
-  const isLow = lod === "low";
+  const compactInstances = reducedInstances ?? lod === "low";
   const groupRef = useRef<THREE.Group>(null);
 
   const { bayObj, gantryBatches, dronePrims, machinesByKey, propsByKey } = useMemo(() => {
@@ -252,7 +254,7 @@ export default function ChapterFoundry({
     const gantryPlacements: { object: THREE.Object3D; matrix: THREE.Matrix4 }[] = [];
     if (gantry) {
       const dummy = new THREE.Object3D();
-      const zSteps = isLow ? [-34, -46, -58, -70, -82] : [-33, -39, -45, -51, -57, -63, -69, -75, -81];
+      const zSteps = compactInstances ? [-34, -46, -58, -70, -82] : [-33, -39, -45, -51, -57, -63, -69, -75, -81];
       for (const z of zSteps) {
         dummy.position.set(0, -0.1, z);
         dummy.updateMatrix();
@@ -279,7 +281,7 @@ export default function ChapterFoundry({
       machinesByKey: machines,
       propsByKey: propsMap,
     };
-  }, [gltf.scene, isLow]);
+  }, [gltf.scene, compactInstances]);
 
   useEffect(() => {
     return () => {
@@ -331,11 +333,11 @@ export default function ChapterFoundry({
       {/* Render ONLY active station + 1 neighbor on phones (max 2 vaults), +/-1 neighbor on desktop (max 3 vaults) */}
       {bayObj &&
         projects.map((proj, i) => {
-          const visibleOnPhone =
+          const visibleCompact =
             centerVaultIdx === projects.length - 1
               ? i === centerVaultIdx || i === centerVaultIdx - 1
               : i === centerVaultIdx || i === centerVaultIdx + 1;
-          const isRendered = isLow ? visibleOnPhone : Math.abs(i - centerVaultIdx) <= 1;
+          const isRendered = compactInstances ? visibleCompact : Math.abs(i - centerVaultIdx) <= 1;
           if (!isRendered) return null;
 
           const spec = getProjectMachine(proj);
@@ -353,7 +355,7 @@ export default function ChapterFoundry({
               spec={spec}
               active={activeStationId === `vault-${proj.id}`}
               reducedMotion={reducedMotion}
-              isLow={isLow}
+              isLow={compactInstances}
             />
           );
         })}

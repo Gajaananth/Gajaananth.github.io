@@ -23,6 +23,7 @@
 html {
   background: var(--bg);
   color-scheme: dark;
+  overflow-x: clip;
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
@@ -32,7 +33,7 @@ body {
   font-family: var(--font-display);
   background: var(--bg);
   color: var(--text);
-  overflow-x: hidden;
+  overflow-x: clip;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
@@ -1061,6 +1062,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .station-hud-pip.passed { background: rgba(78, 168, 255, 0.55); }
 .station-hud-pip.active { background: var(--accent-ice); transform: scale(1.45); box-shadow: 0 0 8px var(--accent); }
+.station-hud-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
 .station-skip-contact {
   color: var(--accent-ice);
   transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
@@ -1071,9 +1079,146 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   background: rgba(20, 40, 76, 0.85);
   transform: translateY(-2px);
 }
+
+/* ---------- Quality Toggle & Fallback Stills Backdrop ---------- */
+.quality-toggle-wrap {
+  position: relative;
+  pointer-events: auto;
+}
+.quality-trigger {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: rgba(4, 8, 18, 0.78);
+  border: 1px solid rgba(190, 212, 240, 0.2);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--silver);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.quality-trigger:hover,
+.quality-trigger:focus-visible {
+  border-color: var(--accent-ice);
+  background: rgba(16, 34, 66, 0.88);
+  color: var(--text);
+}
+.quality-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-ice);
+  box-shadow: 0 0 8px var(--accent);
+}
+.quality-dot[data-tier="medium"] { background: #9bd8ff; }
+.quality-dot[data-tier="low"] { background: #7da2c8; box-shadow: none; }
+.quality-dot[data-tier="fallback"] { background: #93a3be; box-shadow: none; }
+
+.quality-menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: 210px;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(4, 8, 18, 0.94);
+  border: 1px solid rgba(190, 212, 240, 0.24);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 120;
+}
+.quality-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--silver);
+  text-align: left;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.quality-option:hover,
+.quality-option:focus-visible {
+  background: rgba(34, 72, 130, 0.42);
+  color: var(--text);
+}
+.quality-option.active {
+  background: rgba(30, 68, 126, 0.68);
+  color: var(--accent-ice);
+}
+.quality-option-label { font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.quality-option-hint { font-size: 0.64rem; color: var(--muted); }
+
+.fallback-stills-stage,
+.context-lost-overlay {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #02040a;
+}
+.context-lost-overlay { z-index: 2; }
+.fallback-still-layer {
+  position: absolute;
+  inset: -4%;
+  opacity: 0;
+  transition: opacity 0.85s ease;
+  will-change: opacity;
+}
+.fallback-still-layer.active {
+  opacity: 1;
+}
+.fallback-still-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.06);
+  transition: transform 0.25s ease-out;
+  filter: saturate(1.04) contrast(1.03);
+}
+.fallback-stills-stage.reduced-motion .fallback-still-img {
+  transform: none;
+  transition: none;
+}
+.fallback-still-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 34%, rgba(2, 4, 10, 0.12) 0%, rgba(2, 4, 10, 0.62) 82%);
+  pointer-events: none;
+}
+.reduced-motion-crossfade {
+  position: fixed;
+  inset: 0;
+  background: #02040a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+  z-index: 2;
+}
+.reduced-motion-crossfade.active { opacity: 0.42; }
+
 @media (max-width: 640px) {
+  .station-hud { left: 10px; right: 10px; bottom: 10px; gap: 6px; }
   .station-hud-pips { display: none; }
-  .station-hud-progress, .station-skip-contact { padding: 8px 13px; font-size: 0.65rem; }
+  .station-hud-progress, .station-skip-contact { padding: 8px 10px; font-size: 0.61rem; letter-spacing: 0.08em; }
+  .quality-trigger { padding: 8px 10px; font-size: 0.61rem; }
 }
 
 /* ---------- Sequential Station System ---------- */

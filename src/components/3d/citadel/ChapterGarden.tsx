@@ -38,6 +38,7 @@ interface ChapterGardenProps {
   activeStationId: string;
   activeStationInChapter: number;
   reducedMotion: boolean;
+  reducedInstances?: boolean;
 }
 
 export default function ChapterGarden({
@@ -46,9 +47,10 @@ export default function ChapterGarden({
   activeStationId,
   activeStationInChapter,
   reducedMotion,
+  reducedInstances,
 }: ChapterGardenProps) {
   const gltf = useGLTF(getBundleUrl("garden", lod));
-  const isLow = lod === "low";
+  const compactInstances = reducedInstances ?? lod === "low";
   const groupRef = useRef<THREE.Group>(null);
 
   const droneRef = useRef<THREE.Group>(null);
@@ -95,7 +97,7 @@ export default function ChapterGarden({
     const filaments: InstanceTransform[] = [];
 
     const centerHub = new THREE.Vector3(0, 1.45, -97);
-    const satCount = isLow ? 3 : 4;
+    const satCount = compactInstances ? 3 : 4;
     const up = new THREE.Vector3(0, 0, 1);
 
     const pushFilament = (p0: THREE.Vector3, p1: THREE.Vector3) => {
@@ -161,7 +163,7 @@ export default function ChapterGarden({
       filamentTransforms: filaments,
       clusterPoints: clusters,
     };
-  }, [isLow]);
+  }, [compactInstances]);
 
   useLayoutEffect(() => {
     const mesh = pulseMeshRef.current;
@@ -224,7 +226,7 @@ export default function ChapterGarden({
     <group ref={groupRef}>
       {/* Subtle Garden Floor Platform */}
       <mesh position={[0, -0.85, -97]}>
-        <cylinderGeometry args={[6.2, 6.8, 0.35, isLow ? 16 : 32]} />
+        <cylinderGeometry args={[6.2, 6.8, 0.35, compactInstances ? 16 : 32]} />
         <meshStandardMaterial color="#070d1b" metalness={0.78} roughness={0.36} />
       </mesh>
 

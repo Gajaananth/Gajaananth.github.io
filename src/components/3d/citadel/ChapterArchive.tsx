@@ -199,6 +199,7 @@ interface ChapterArchiveProps {
   activeChapterIdx: number;
   activeStationId: string;
   reducedMotion: boolean;
+  reducedInstances?: boolean;
 }
 
 export default function ChapterArchive({
@@ -206,9 +207,10 @@ export default function ChapterArchive({
   activeChapterIdx,
   activeStationId,
   reducedMotion,
+  reducedInstances,
 }: ChapterArchiveProps) {
   const gltf = useGLTF(getBundleUrl("archive", lod));
-  const isLow = lod === "low";
+  const compactInstances = reducedInstances ?? lod === "low";
   const groupRef = useRef<THREE.Group>(null);
 
   const { mergedHallBatches, portraitMono, landscapeMono } = useMemo(() => {
@@ -243,7 +245,7 @@ export default function ChapterArchive({
       }
     }
 
-    const colZs = isLow ? [-12.5, -24.5] : bayZs;
+    const colZs = compactInstances ? [-12.5, -24.5] : bayZs;
     if (col) {
       for (const z of colZs) {
         dummy.position.set(-3.55, -0.75, z);
@@ -262,7 +264,7 @@ export default function ChapterArchive({
       portraitMono: rp,
       landscapeMono: rl,
     };
-  }, [gltf.scene, isLow]);
+  }, [gltf.scene, compactInstances]);
 
   useEffect(() => {
     return () => {

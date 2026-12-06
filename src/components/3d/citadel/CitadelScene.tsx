@@ -1,12 +1,20 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
+import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
+import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { CHAPTER_ORDER, CITADEL_STATIONS } from "../../../data/stations";
+import {
+  reportPerformanceDecline,
+  reportPerformanceIncline,
+  type QualityTier,
+  type TierSpec,
+} from "../../../lib/qualityTier";
 import { buildCitadelSplines, citadelState, subscribeStationChange } from "./citadelSpline";
 import {
   CITADEL_BUNDLES,
   clearBundleCache,
+  getBundleLod,
   preloadBundle,
   shouldDisposeBundle,
   shouldMountBundle,
@@ -41,27 +49,46 @@ declare global {
       camZ: number;
       activeChapterIdx: number;
       activeStationId: string;
-      lod: "high" | "low";
+      lod: "high" | "low" | "fallback";
+      tier?: QualityTier;
+      heroLod?: "high" | "low";
+      chapterLod?: "high" | "low";
+      dprCap?: number;
       mountedBundles: BundleId[];
     };
   }
 }
 
+function DemandFrameBump() {
+  const { invalidate } = useThree();
+  useEffect(() => {
+    invalidate();
+  }, [invalidate]);
+  return null;
+}
+
 interface CitadelSceneProps {
+  spec: TierSpec;
   isMobile?: boolean;
-  isLowTier?: boolean;
   reducedMotion?: boolean;
+  autoAdapt?: boolean;
+  cap30Fps?: boolean;
+  onChapterCrossfade?: () => void;
 }
 
 export default function CitadelScene({
+  spec,
   isMobile = false,
-  isLowTier = false,
   reducedMotion = false,
+  autoAdapt = true,
+  cap30Fps = false,
+  onChapterCrossfade,
 }: CitadelSceneProps) {
-  const { camera, size, gl } = useThree();
+  const { camera, size, gl, invalidate } = useThree();
   const isPortrait = size.height > size.width;
-  const lowMode = isMobile || isLowTier;
-  const lod: "high" | "low" = lowMode ? "low" : "high";
+  const twoBundleWindow = spec.maxBundles === 2;
+  const heroLod = spec.heroLod;
+  const chapterLod = spec.chapterLod;
 
   const [stationSnap, setStationSnap] = useState(() => {
     const idx = citadelState.activeStationIndex;
@@ -90,29 +117,51 @@ export default function CitadelScene({
     return found >= 0 ? found : 0;
   }, [stationSnap.chapterId]);
 
+  const prevChapterRef = useRef(activeChapterIdx);
+  useEffect(() => {
+    if (reducedMotion && prevChapterRef.current !== activeChapterIdx) {
+      onChapterCrossfade?.();
+    }
+    prevChapterRef.current = activeChapterIdx;
+  }, [activeChapterIdx, onChapterCrossfade, reducedMotion]);
+
+  // Trigger clean on-demand frame render whenever state updates under reducedMotion
+  useEffect(() => {
+    if (reducedMotion) {
+      invalidate();
+    }
+  }, [reducedMotion, stationSnap.index, spec.tier, size.width, size.height, invalidate]);
+
+  // Throttle low-tier struggling devices to ~30fps
+  useEffect(() => {
+    if (!cap30Fps || reducedMotion) return;
+    const id = window.setInterval(() => invalidate(), 33);
+    return () => window.clearInterval(id);
+  }, [cap30Fps, reducedMotion, invalidate]);
+
   const mountedSet = useMemo(() => {
     const active: BundleId[] = [];
     for (const b of CITADEL_BUNDLES) {
-      if (shouldMountBundle(b, activeChapterIdx, lowMode)) active.push(b.id);
+      if (shouldMountBundle(b, activeChapterIdx, twoBundleWindow)) active.push(b.id);
     }
     return active;
-  }, [activeChapterIdx, lowMode]);
+  }, [activeChapterIdx, twoBundleWindow]);
 
-  // Preload next chapter bundle ahead of camera; dispose stale bundles 2+ behind (1+ on phone)
+  // Preload next chapter bundle ahead of camera; dispose stale bundles 2+ behind (1+ on phone/LOW)
   const prevMountedRef = useRef<Set<BundleId>>(new Set());
   useEffect(() => {
     const nextBundle = CITADEL_BUNDLES.find((b) => b.minChapter === activeChapterIdx + 1);
     if (nextBundle) {
-      preloadBundle(nextBundle.id, lod);
+      preloadBundle(nextBundle.id, getBundleLod(nextBundle.id, heroLod, chapterLod));
     }
 
     for (const b of CITADEL_BUNDLES) {
-      if (shouldDisposeBundle(b, activeChapterIdx, lowMode) && prevMountedRef.current.has(b.id)) {
-        clearBundleCache(b.id, lod);
+      if (shouldDisposeBundle(b, activeChapterIdx, twoBundleWindow) && prevMountedRef.current.has(b.id)) {
+        clearBundleCache(b.id, getBundleLod(b.id, heroLod, chapterLod));
       }
     }
     prevMountedRef.current = new Set(mountedSet);
-  }, [activeChapterIdx, lod, lowMode, mountedSet]);
+  }, [activeChapterIdx, heroLod, chapterLod, twoBundleWindow, mountedSet]);
 
   const fogRef = useRef<THREE.FogExp2>(null);
   const splines = useMemo(() => buildCitadelSplines(isPortrait), [isPortrait]);
@@ -123,8 +172,43 @@ export default function CitadelScene({
   const colorA = useMemo(() => new THREE.Color(), []);
   const colorB = useMemo(() => new THREE.Color(), []);
 
-  // Telemetry accumulators
+  // Telemetry accumulators (disable gl.info.autoReset so EffectComposer multi-pass frames report full totals)
   const fpsAccRef = useRef({ frames: 0, elapsed: 0, fps: 60 });
+
+  useEffect(() => {
+    gl.info.autoReset = false;
+    return () => {
+      gl.info.autoReset = true;
+    };
+  }, [gl]);
+
+  useFrame((_, delta) => {
+    const acc = fpsAccRef.current;
+    acc.frames += 1;
+    acc.elapsed += Math.max(0.001, delta);
+    if (acc.elapsed >= 0.25 || reducedMotion || !window.__citadelMetrics) {
+      acc.fps = Math.round((acc.frames / acc.elapsed) * 10) / 10;
+      const frameMs = Math.round((acc.elapsed / acc.frames) * 1000);
+      acc.frames = 0;
+      acc.elapsed = 0;
+      window.__citadelMetrics = {
+        drawCalls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+        fps: acc.fps,
+        frameMs,
+        camZ: Math.round(camera.position.z * 10) / 10,
+        activeChapterIdx,
+        activeStationId: stationSnap.id,
+        lod: chapterLod,
+        tier: spec.tier,
+        heroLod,
+        chapterLod,
+        dprCap: spec.dprCap,
+        mountedBundles: mountedSet,
+      };
+    }
+    gl.info.reset();
+  }, -1);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -136,7 +220,7 @@ export default function CitadelScene({
     splines.positionCurve.getPoint(splineT, targetPos);
     splines.lookCurve.getPoint(splineT, targetLook);
 
-    if (!isMobile && !isLowTier && !reducedMotion) {
+    if (!isMobile && !spec.reducedEffects && !reducedMotion) {
       pointerOffset.x = THREE.MathUtils.lerp(pointerOffset.x, state.pointer.x * 0.35, 0.06);
       pointerOffset.y = THREE.MathUtils.lerp(pointerOffset.y, state.pointer.y * 0.22, 0.06);
       targetPos.x += pointerOffset.x;
@@ -163,29 +247,8 @@ export default function CitadelScene({
       colorA.set(st.fogColor);
       colorB.set(nextSt.fogColor);
       fogRef.current.color.copy(colorA).lerp(colorB, 0.25);
-      fogRef.current.density = THREE.MathUtils.lerp(fogRef.current.density, st.fogDensity, damp);
-    }
-
-    // Update FPS / draw-call telemetry every ~250ms
-    const acc = fpsAccRef.current;
-    acc.frames += 1;
-    acc.elapsed += Math.max(0.001, delta);
-    if (acc.elapsed >= 0.25) {
-      acc.fps = Math.round((acc.frames / acc.elapsed) * 10) / 10;
-      const frameMs = Math.round((acc.elapsed / acc.frames) * 1000);
-      acc.frames = 0;
-      acc.elapsed = 0;
-      window.__citadelMetrics = {
-        drawCalls: gl.info.render.calls,
-        triangles: gl.info.render.triangles,
-        fps: acc.fps,
-        frameMs,
-        camZ: Math.round(camera.position.z * 10) / 10,
-        activeChapterIdx,
-        activeStationId: stationSnap.id,
-        lod,
-        mountedBundles: mountedSet,
-      };
+      const targetDensity = spec.reducedEffects ? st.fogDensity * 0.85 : st.fogDensity;
+      fogRef.current.density = THREE.MathUtils.lerp(fogRef.current.density, targetDensity, damp);
     }
   });
 
@@ -196,14 +259,25 @@ export default function CitadelScene({
       <color attach="background" args={["#02040a"]} />
       <fogExp2 ref={fogRef} attach="fog" args={["#030714", 0.023]} />
 
-      {/* Lightweight shared environment & rim lights for brushed silver highlights (zero shadows) */}
-      <Environment resolution={64} frames={1}>
-        <Lightformer form="rect" intensity={2.2} color="#dcebff" scale={[14, 4, 1]} position={[0, 10, 4]} rotation={[Math.PI / 2, 0, 0]} />
-        <Lightformer form="rect" intensity={1.9} color="#9fd0ff" scale={[4, 12, 1]} position={[8, 4, 2]} rotation={[0, -Math.PI / 3, 0]} />
-        <Lightformer form="rect" intensity={2.1} color="#3b8eff" scale={[4, 12, 1]} position={[-8, 4, -6]} rotation={[0, Math.PI / 2.5, 0]} />
-      </Environment>
+      {autoAdapt && !reducedMotion && (
+        <PerformanceMonitor
+          bounds={() => [26, 52]}
+          flipflops={3}
+          onDecline={reportPerformanceDecline}
+          onIncline={reportPerformanceIncline}
+        />
+      )}
 
-      <ambientLight intensity={0.44} color="#86aae0" />
+      {/* Lightweight shared environment for HIGH / MEDIUM; skipped on LOW for phone speed */}
+      {!spec.reducedEffects && (
+        <Environment resolution={spec.tier === "high" ? 64 : 32} frames={1}>
+          <Lightformer form="rect" intensity={2.2} color="#dcebff" scale={[14, 4, 1]} position={[0, 10, 4]} rotation={[Math.PI / 2, 0, 0]} />
+          <Lightformer form="rect" intensity={1.9} color="#9fd0ff" scale={[4, 12, 1]} position={[8, 4, 2]} rotation={[0, -Math.PI / 3, 0]} />
+          <Lightformer form="rect" intensity={2.1} color="#3b8eff" scale={[4, 12, 1]} position={[-8, 4, -6]} rotation={[0, Math.PI / 2.5, 0]} />
+        </Environment>
+      )}
+
+      <ambientLight intensity={spec.reducedEffects ? 0.56 : 0.44} color="#86aae0" />
       <directionalLight position={[7, 14, 9]} intensity={1.6} color="#e6f1ff" />
       <directionalLight position={[-8, 8, -40]} intensity={1.25} color="#4ea8ff" />
 
@@ -243,78 +317,103 @@ export default function CitadelScene({
         reducedMotion={reducedMotion}
       />
 
-      {/* Chapter 0-1: Arrival (Core Armillary + Dais + Hero Gate) */}
+      {/* Chapter 0-1: Arrival (Core Armillary + Dais + Hero Gate — HIGH GLBs in HIGH & MEDIUM) */}
       {has("core-arrival") && (
         <Suspense fallback={<ArrivalGreyboxFallback />}>
+          <DemandFrameBump />
           <ChapterArrival
-            lod={lod}
+            lod={heroLod}
             activeChapterIdx={activeChapterIdx}
             reducedMotion={reducedMotion}
           />
         </Suspense>
       )}
 
-      {/* Chapter 2: Archive Halls (Merged Hall Modules + Shader-mapped Relics) */}
+      {/* Chapter 2: Archive Halls (LOW GLBs in MEDIUM & LOW) */}
       {has("archive") && (
         <Suspense fallback={<ArchiveGreyboxFallback />}>
+          <DemandFrameBump />
           <ChapterArchive
-            lod={lod}
+            lod={chapterLod}
             activeChapterIdx={activeChapterIdx}
             activeStationId={stationSnap.id}
             reducedMotion={reducedMotion}
+            reducedInstances={spec.reducedInstances}
           />
         </Suspense>
       )}
 
-      {/* Chapter 3: The Foundry (Merged Gantry + Strictly Culled Vault Bays) */}
+      {/* Chapter 3: The Foundry */}
       {has("foundry") && (
         <Suspense fallback={<FoundryGreyboxFallback />}>
+          <DemandFrameBump />
           <ChapterFoundry
-            lod={lod}
+            lod={chapterLod}
             activeChapterIdx={activeChapterIdx}
             activeStationId={stationSnap.id}
             activeStationInChapter={stationSnap.indexInChapter}
             reducedMotion={reducedMotion}
+            reducedInstances={spec.reducedInstances}
           />
         </Suspense>
       )}
 
-      {/* Chapter 4: Neural Garden (Dense Instanced Nodes/Filaments/Junctions + Side Tending Arm) */}
+      {/* Chapter 4: Neural Garden */}
       {has("garden") && (
         <Suspense fallback={<GardenGreyboxFallback />}>
+          <DemandFrameBump />
           <ChapterGarden
-            lod={lod}
+            lod={chapterLod}
             activeChapterIdx={activeChapterIdx}
             activeStationId={stationSnap.id}
             activeStationInChapter={stationSnap.indexInChapter}
             reducedMotion={reducedMotion}
+            reducedInstances={spec.reducedInstances}
           />
         </Suspense>
       )}
 
-      {/* Chapter 4B: Credential Vault Annex (Merged Alcoves + Active Neighbor Seals) */}
+      {/* Chapter 4B: Credential Vault Annex */}
       {has("annex") && (
         <Suspense fallback={<AnnexGreyboxFallback />}>
+          <DemandFrameBump />
           <ChapterAnnex
-            lod={lod}
+            lod={chapterLod}
             activeChapterIdx={activeChapterIdx}
             activeStationId={stationSnap.id}
             activeStationInChapter={stationSnap.indexInChapter}
             reducedMotion={reducedMotion}
+            reducedInstances={spec.reducedInstances}
           />
         </Suspense>
       )}
 
-      {/* Chapter 5 & 6: Long Bridge + Chasm + Skyline + Signal Tower */}
+      {/* Chapter 5 & 6: Long Bridge + Signal Tower (HIGH GLBs in HIGH & MEDIUM) */}
       {has("bridge-tower") && (
         <Suspense fallback={<BridgeTowerGreyboxFallback />}>
+          <DemandFrameBump />
           <ChapterBridgeTower
-            lod={lod}
+            lod={heroLod}
             activeChapterIdx={activeChapterIdx}
             activeStationId={stationSnap.id}
             reducedMotion={reducedMotion}
+            reducedInstances={spec.reducedInstances}
           />
         </Suspense>
+      )}
+
+      {/* Tiered post-processing: HIGH (bloom + vignette + grain), MEDIUM (light bloom), LOW (none) */}
+      {spec.postprocessing === "full" && (
+        <EffectComposer multisampling={0}>
+          <Bloom luminanceThreshold={1.05} intensity={0.42} mipmapBlur />
+          <Vignette eskil={false} offset={0.28} darkness={0.42} />
+          <Noise opacity={0.025} />
+        </EffectComposer>
+      )}
+      {spec.postprocessing === "light-bloom" && (
+        <EffectComposer multisampling={0}>
+          <Bloom luminanceThreshold={1.15} intensity={0.25} mipmapBlur />
+        </EffectComposer>
       )}
     </>
   );

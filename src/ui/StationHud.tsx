@@ -1,6 +1,7 @@
 import { useActiveStation } from "../hooks/useActiveStation";
 import { CHAPTER_ORDER } from "../data/stations";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
+import QualityToggle from "./QualityToggle";
 
 function pad2(n: number) {
   return String(n).padStart(2, "0");
@@ -35,15 +36,18 @@ export default function StationHud() {
         </div>
       </div>
 
-      {station.chapterId !== "contact" && (
-        <button
-          type="button"
-          className="station-skip-contact"
-          onClick={() => handleJump("contact")}
-        >
-          Skip to contact ↓
-        </button>
-      )}
+      <div className="station-hud-actions">
+        <QualityToggle />
+        {station.chapterId !== "contact" && (
+          <button
+            type="button"
+            className="station-skip-contact"
+            onClick={() => handleJump("contact")}
+          >
+            Skip to contact ↓
+          </button>
+        )}
+      </div>
     </aside>
   );
 }

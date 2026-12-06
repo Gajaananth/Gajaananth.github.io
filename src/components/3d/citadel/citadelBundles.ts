@@ -31,6 +31,14 @@ export function getBundleUrl(id: BundleId, lod: "high" | "low"): string {
   return `/models/bundle-${id}-${lod}.glb`;
 }
 
+export function getBundleLod(
+  id: BundleId,
+  heroLod: "high" | "low",
+  chapterLod: "high" | "low",
+): "high" | "low" {
+  return id === "core-arrival" || id === "bridge-tower" ? heroLod : chapterLod;
+}
+
 export function shouldMountBundle(
   bundle: BundleMeta,
   activeChapterIdx: number,

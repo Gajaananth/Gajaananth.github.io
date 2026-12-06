@@ -72,6 +72,7 @@ interface ChapterBridgeTowerProps {
   activeChapterIdx: number;
   activeStationId: string;
   reducedMotion: boolean;
+  reducedInstances?: boolean;
 }
 
 export default function ChapterBridgeTower({
@@ -79,9 +80,10 @@ export default function ChapterBridgeTower({
   activeChapterIdx,
   activeStationId,
   reducedMotion,
+  reducedInstances,
 }: ChapterBridgeTowerProps) {
   const gltf = useGLTF(getBundleUrl("bridge-tower", lod));
-  const isLow = lod === "low";
+  const compactInstances = reducedInstances ?? lod === "low";
   const groupRef = useRef<THREE.Group>(null);
 
   const ring1Ref = useRef<THREE.Object3D | null>(null);
@@ -120,7 +122,7 @@ export default function ChapterBridgeTower({
     }
 
     if (chasm) {
-      const steps = isLow ? [-138, -146, -154] : [-136, -141, -146, -151, -156];
+      const steps = compactInstances ? [-138, -146, -154] : [-136, -141, -146, -151, -156];
       steps.forEach((z, idx) => {
         dummy.position.set(-7.2, -1.6 - (idx % 2) * 0.8, z);
         dummy.rotation.set(0, idx * 0.8, 0);
@@ -135,7 +137,7 @@ export default function ChapterBridgeTower({
       });
     }
 
-    const totalSky = isLow ? 9 : 18;
+    const totalSky = compactInstances ? 9 : 18;
     const skyTemplates = [skyA, skyB, skyC];
     for (let i = 0; i < totalSky; i++) {
       const tpl = skyTemplates[i % 3];
@@ -163,7 +165,7 @@ export default function ChapterBridgeTower({
       pylonTpl: pylon,
       towerScene: clonedTower,
     };
-  }, [gltf.scene, isLow]);
+  }, [gltf.scene, compactInstances]);
 
   useEffect(() => {
     return () => {

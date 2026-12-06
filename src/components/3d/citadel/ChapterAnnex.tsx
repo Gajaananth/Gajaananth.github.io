@@ -130,6 +130,7 @@ interface ChapterAnnexProps {
   activeStationId: string;
   activeStationInChapter: number;
   reducedMotion: boolean;
+  reducedInstances?: boolean;
 }
 
 export default function ChapterAnnex({
@@ -138,9 +139,10 @@ export default function ChapterAnnex({
   activeStationId,
   activeStationInChapter,
   reducedMotion,
+  reducedInstances,
 }: ChapterAnnexProps) {
   const gltf = useGLTF(getBundleUrl("annex", lod));
-  const isLow = lod === "low";
+  const compactInstances = reducedInstances ?? lod === "low";
   const groupRef = useRef<THREE.Group>(null);
 
   const { mergedHousings, barLTpl, barRTpl, ringTpl, crestTpl } = useMemo(() => {
@@ -220,7 +222,7 @@ export default function ChapterAnnex({
         ringTpl &&
         crestTpl &&
         badges.map((badge, i) => {
-          const maxDelta = isLow ? 1 : 2;
+          const maxDelta = compactInstances ? 1 : 2;
           if (Math.abs(i - centerSealIdx) > maxDelta) return null;
           return (
             <SealLockOverlay
