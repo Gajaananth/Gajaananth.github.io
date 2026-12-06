@@ -4,7 +4,6 @@ import { skillCategories } from "../data/skills";
 import { CHAPTER_LORE } from "../data/lore";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
 import { useActiveStation } from "../hooks/useActiveStation";
-import { detectWebGL } from "../utils/webgl";
 
 function pad2(n: number) {
   return String(n).padStart(2, "0");
@@ -22,7 +21,6 @@ function jumpToGardenStation(index: number) {
 export default function Skills() {
   const { station } = useActiveStation();
   const [manualId, setManualId] = useState<string | null>(null);
-  const [webglEnabled] = useState(() => detectWebGL());
 
   const scrollIndex =
     station.chapterId === "skills"
@@ -37,31 +35,6 @@ export default function Skills() {
     setManualId(id);
     citadelState.hoveredSkillCategory = id;
   };
-
-  if (!webglEnabled) {
-    return (
-      <section id="skills" className="section">
-        <div className="container">
-          <div className="section-header">
-            <span className="heading-tag">Skills</span>
-            <h2>The stack behind my work.</h2>
-          </div>
-          <div className="skill-tabs">
-            {skillCategories.map((cat) => (
-              <div key={cat.id} className="skill-tab glass-panel active">
-                <h4>{cat.label}</h4>
-                <ul>
-                  {cat.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section
@@ -90,7 +63,7 @@ export default function Skills() {
 
             <div className="station-skill-stack">
               <GlassPanel key={activeCategory.id} className="skill-tab active station-card station-enter" tilt={false}>
-                <h4 style={{ color: "var(--accent-ice)" }}>{activeCategory.label}</h4>
+                <h3 style={{ color: "var(--accent-ice)" }}>{activeCategory.label}</h3>
                 <ul>
                   {activeCategory.items.map((item) => (
                     <li key={item}>{item}</li>

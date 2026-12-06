@@ -3,7 +3,6 @@ import GlassPanel from "../ui/GlassPanel";
 import { experience } from "../data/experience";
 import { CHAPTER_LORE } from "../data/lore";
 import { useActiveStation } from "../hooks/useActiveStation";
-import { detectWebGL } from "../utils/webgl";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
 
 function pad2(n: number) {
@@ -67,7 +66,6 @@ function AllExperienceDialog({ onClose }: { onClose: () => void }) {
 
 export default function Experience() {
   const [showAll, setShowAll] = useState(false);
-  const [webglEnabled] = useState(() => detectWebGL());
   const { station } = useActiveStation();
 
   const activeIdx =
@@ -76,32 +74,6 @@ export default function Experience() {
       : 0;
   const activeItem = experience[activeIdx];
   const isLeftPylon = activeIdx % 2 === 0;
-
-  if (!webglEnabled) {
-    return (
-      <section id="experience" className="section">
-        <div className="container">
-          <div className="section-header">
-            <span className="heading-tag">Experience</span>
-            <h2>A track record of building real products.</h2>
-          </div>
-          <div className="timeline">
-            <div className="timeline-track" aria-hidden="true" />
-            {experience.map((item) => (
-              <div key={item.id} className="timeline-item">
-                <div className="timeline-dot" aria-hidden="true" />
-                <span className="timeline-year">{item.year}</span>
-                <GlassPanel className="timeline-card" tilt={false}>
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </GlassPanel>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section

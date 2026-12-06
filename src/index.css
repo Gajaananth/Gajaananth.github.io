@@ -861,6 +861,7 @@ dialog.project-modal::backdrop {
   border-color: rgba(78, 168, 255, 0.52);
   background: linear-gradient(150deg, rgba(20, 42, 78, 0.64), rgba(7, 12, 24, 0.82));
 }
+.skill-tab h3,
 .skill-tab h4 { font-size: 1rem; font-weight: 600; color: var(--text); }
 .skill-tab ul { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
 .skill-tab li {

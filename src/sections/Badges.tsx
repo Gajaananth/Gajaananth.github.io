@@ -3,7 +3,6 @@ import GlassPanel from "../ui/GlassPanel";
 import { badges } from "../data/badges";
 import { CHAPTER_LORE } from "../data/lore";
 import { useActiveStation } from "../hooks/useActiveStation";
-import { detectWebGL } from "../utils/webgl";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
 
 const BADGES_URL = "https://www.credly.com/users/nadarasa-gajaananth/badges/credly";
@@ -74,7 +73,6 @@ function AllBadgesDialog({ onClose }: { onClose: () => void }) {
 
 export default function Badges() {
   const [showAll, setShowAll] = useState(false);
-  const [webglEnabled] = useState(() => detectWebGL());
   const { station } = useActiveStation();
 
   const activeIdx =
@@ -83,37 +81,6 @@ export default function Badges() {
       : 0;
   const activeBadge = badges[activeIdx];
   const isLeftSeal = activeIdx % 2 === 0;
-
-  if (!webglEnabled) {
-    return (
-      <section id="badges" className="section">
-        <div className="container">
-          <div className="section-header">
-            <span className="heading-tag">Credentials</span>
-            <h2>Google Cloud badges and skills.</h2>
-          </div>
-          <div className="badges-grid">
-            {badges.map((badge) => (
-              <a key={badge.id} className="badge-card glass-panel" href={BADGES_URL} target="_blank" rel="noopener noreferrer">
-                <div className="badge-art">
-                  <img src={badge.image} alt="" loading="lazy" />
-                </div>
-                <div className="badge-copy">
-                  <span>{badge.issuer}</span>
-                  <h3>{badge.name}</h3>
-                </div>
-              </a>
-            ))}
-          </div>
-          <div className="badges-action">
-            <a className="primary-button" href={BADGES_URL} target="_blank" rel="noopener noreferrer">
-              View all Credly badges
-            </a>
-          </div>
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section

@@ -3,7 +3,6 @@ import GlassPanel from "../ui/GlassPanel";
 import { projects, type Project } from "../data/projects";
 import { CHAPTER_LORE } from "../data/lore";
 import { useActiveStation } from "../hooks/useActiveStation";
-import { detectWebGL } from "../utils/webgl";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
 
 function pad2(n: number) {
@@ -243,7 +242,6 @@ function AllProjectsDialog({
 export default function Projects() {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [webglEnabled] = useState(() => detectWebGL());
   const { station } = useActiveStation();
 
   const activeIndex =
@@ -252,71 +250,6 @@ export default function Projects() {
       : 0;
   const activeProject = projects[activeIndex];
   const isLeftBay = activeIndex % 2 === 0;
-
-  // Fallback / no-WebGL: render the full grid directly
-  if (!webglEnabled) {
-    return (
-      <section id="projects" className="section">
-        <div className="container">
-          <div className="section-header">
-            <span className="heading-tag">Projects</span>
-            <h2>Selected work across AI, web and mobile.</h2>
-          </div>
-          <div className="projects-grid">
-            {projects.map((project) => (
-              <GlassPanel
-                key={project.id}
-                className={`project-card ${project.featured ? "project-card-featured" : ""} ${project.id === "karuppu" ? "project-card-karuppu" : ""} ${project.imageFit === "contain" ? "project-card-image-contain" : ""}`}
-              >
-                <div className="project-card-media">
-                  <img
-                    src={project.image}
-                    alt={`${project.title} preview`}
-                    loading="lazy"
-                    className={project.imageFit === "contain" || project.id === "karuppu" ? "project-logo-image" : ""}
-                  />
-                </div>
-                <div className="project-card-body">
-                  <div className="project-card-meta">
-                    <span className="project-category">{project.category}</span>
-                    <span className="project-status">{project.status}</span>
-                  </div>
-                  <h3>{project.title}</h3>
-                  <p className="project-tagline">{project.tagline}</p>
-                  <p className="project-summary">{project.description}</p>
-                  <div className="project-chips">
-                    {project.technologies.slice(0, 4).map((t) => (
-                      <span key={t} className="project-chip">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="project-actions">
-                    <button
-                      type="button"
-                      className="project-link project-link-button"
-                      onClick={() => setSelectedProject(project)}
-                    >
-                      View details
-                    </button>
-                    <a href={project.github} className="project-link" target="_blank" rel="noopener noreferrer">
-                      GitHub →
-                    </a>
-                    {project.demo && (
-                      <a href={project.demo} className="project-link" target="_blank" rel="noopener noreferrer">
-                        Live demo →
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </GlassPanel>
-            ))}
-          </div>
-        </div>
-        {selectedProject && <ProjectModal project={selectedProject} onClose={() => setSelectedProject(null)} />}
-      </section>
-    );
-  }
 
   return (
     <section

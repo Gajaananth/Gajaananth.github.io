@@ -56,7 +56,12 @@ export default function Navbar() {
   };
 
   return (
-    <nav className={`navbar ${pastHero ? "" : "navbar-hidden"}`} aria-label="Primary" aria-hidden={!pastHero}>
+    <nav
+      className={`navbar ${pastHero ? "" : "navbar-hidden"}`}
+      aria-label="Primary"
+      aria-hidden={!pastHero}
+      inert={!pastHero}
+    >
       <div className="navbar-inner">
         <a href="#hero" className="navbar-mark" onClick={handleAnchorClick}>GN</a>
         <button className="navbar-toggle" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
