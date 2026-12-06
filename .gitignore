@@ -11,3 +11,5 @@ dist/
 *.swp
 *.swo
 .git/
+.vercel
+.env*
