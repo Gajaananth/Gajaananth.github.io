@@ -5,10 +5,9 @@ import * as THREE from "three";
 import {
   cloneSubtreeUnique,
   disposeObject3D,
-  extractAssetPrimitives,
   getBundleUrl,
+  mergePlacedObjects,
 } from "./citadelBundles";
-import { InstancedPrimitives, type InstanceTransform } from "./InstancedPrimitives";
 import heroPortrait from "../../../assets/hero/hero-portrait.webp";
 import heroWorkstation from "../../../assets/hero/hero-workstation.webp";
 
@@ -36,15 +35,12 @@ const RELIC_FRAGMENT_SHADER = /* glsl */ `
       baseCol = texture2D(uMap, clamp(centered, 0.002, 0.998)).rgb;
     }
 
-    // Subtle micro-scanlines across frame
     float microLine = 0.94 + 0.06 * sin(vUv.y * 240.0 + uTime * 2.0);
     baseCol *= microLine;
 
-    // Periodic / interactive electric-blue scanline sweep on appear, hover, or tap
     float sweepBand = exp(-pow((vUv.y - uSweep) * 14.0, 2.0));
     baseCol += vec3(0.28, 0.68, 1.0) * sweepBand * (0.45 + uGlow * 0.45);
 
-    // Soft electric-blue edge glow frame vignette
     float dx = min(vUv.x, 1.0 - vUv.x);
     float dy = min(vUv.y, 1.0 - vUv.y);
     float edgeDist = min(dx, dy);
@@ -55,10 +51,7 @@ const RELIC_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-function createRelicMaterial(
-  imageAspect: number,
-  planeAspect: number,
-): THREE.ShaderMaterial {
+function createRelicMaterial(imageAspect: number, planeAspect: number): THREE.ShaderMaterial {
   const scaleUv: [number, number] =
     imageAspect > planeAspect
       ? [planeAspect / imageAspect, 1.0]
@@ -190,10 +183,10 @@ function RelicMonolithInstance({
       <primitive object={clonedMonolith} />
       {active && (
         <pointLight
-          position={[0, 1.8, 1.8]}
-          color="#4ea8ff"
-          intensity={3.6}
-          distance={7.5}
+          position={[0, 1.9, 1.9]}
+          color="#5eb4ff"
+          intensity={4.5}
+          distance={8.5}
           decay={2}
         />
       )}
@@ -203,72 +196,98 @@ function RelicMonolithInstance({
 
 interface ChapterArchiveProps {
   lod: "high" | "low";
+  activeChapterIdx: number;
   activeStationId: string;
   reducedMotion: boolean;
 }
 
 export default function ChapterArchive({
   lod,
+  activeChapterIdx,
   activeStationId,
   reducedMotion,
 }: ChapterArchiveProps) {
   const gltf = useGLTF(getBundleUrl("archive", lod));
   const isLow = lod === "low";
+  const groupRef = useRef<THREE.Group>(null);
 
-  const { wallPrims, ceilingPrims, columnPrims, portraitMono, landscapeMono } = useMemo(() => {
+  const { mergedHallBatches, portraitMono, landscapeMono } = useMemo(() => {
     const wall = gltf.scene.getObjectByName("Asset_HallWall");
     const ceil = gltf.scene.getObjectByName("Asset_HallCeiling");
     const col = gltf.scene.getObjectByName("Asset_HallColumn");
     const rp = gltf.scene.getObjectByName("Asset_RelicMonolith_Portrait");
     const rl = gltf.scene.getObjectByName("Asset_RelicMonolith_Landscape");
+
+    const placements: { object: THREE.Object3D; matrix: THREE.Matrix4 }[] = [];
+    const dummy = new THREE.Object3D();
+    const bayZs = [-9.5, -15.5, -21.5, -27.5];
+
+    for (const z of bayZs) {
+      if (wall) {
+        dummy.position.set(-4.55, -0.75, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        placements.push({ object: wall, matrix: dummy.matrix.clone() });
+
+        dummy.position.set(4.55, -0.75, z);
+        dummy.rotation.set(0, Math.PI, 0);
+        dummy.updateMatrix();
+        placements.push({ object: wall, matrix: dummy.matrix.clone() });
+      }
+      if (ceil) {
+        dummy.position.set(0, -0.75, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        placements.push({ object: ceil, matrix: dummy.matrix.clone() });
+      }
+    }
+
+    const colZs = isLow ? [-12.5, -24.5] : bayZs;
+    if (col) {
+      for (const z of colZs) {
+        dummy.position.set(-3.55, -0.75, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        placements.push({ object: col, matrix: dummy.matrix.clone() });
+
+        dummy.position.set(3.55, -0.75, z);
+        dummy.updateMatrix();
+        placements.push({ object: col, matrix: dummy.matrix.clone() });
+      }
+    }
+
     return {
-      wallPrims: wall ? extractAssetPrimitives(wall) : [],
-      ceilingPrims: ceil ? extractAssetPrimitives(ceil) : [],
-      columnPrims: col ? extractAssetPrimitives(col) : [],
+      mergedHallBatches: mergePlacedObjects(placements),
       portraitMono: rp,
       landscapeMono: rl,
     };
-  }, [gltf.scene]);
+  }, [gltf.scene, isLow]);
 
-  const bayZs = useMemo(() => [-9.5, -15.5, -21.5, -27.5], []);
+  useEffect(() => {
+    return () => {
+      mergedHallBatches.forEach((b) => b.geometry.dispose());
+    };
+  }, [mergedHallBatches]);
 
-  const wallTransforms = useMemo<InstanceTransform[]>(() => {
-    const list: InstanceTransform[] = [];
-    for (const z of bayZs) {
-      // Asset_HallWall spans 6m along Z in Three.js; left wall inner rib faces +X, right wall rotated PI faces -X
-      list.push({ position: [-4.55, -0.75, z], rotation: [0, 0, 0] });
-      list.push({ position: [4.55, -0.75, z], rotation: [0, Math.PI, 0] });
-    }
-    return list;
-  }, [bayZs]);
-
-  const ceilingTransforms = useMemo<InstanceTransform[]>(
-    () => bayZs.map((z) => ({ position: [0, -0.75, z] })),
-    [bayZs],
-  );
-
-  const columnTransforms = useMemo<InstanceTransform[]>(() => {
-    const zCols = isLow ? [-12.5, -24.5] : [-9.5, -15.5, -21.5, -27.5];
-    const list: InstanceTransform[] = [];
-    for (const z of zCols) {
-      list.push({ position: [-3.55, -0.75, z] });
-      list.push({ position: [3.55, -0.75, z] });
-    }
-    return list;
-  }, [isLow]);
+  useFrame((state) => {
+    if (!groupRef.current) return;
+    // Hide Archive & Monoliths strictly when camera moves into Foundry or farther
+    groupRef.current.visible = activeChapterIdx <= 1 && state.camera.position.z > -30.2;
+  });
 
   return (
-    <group>
+    <group ref={groupRef}>
       {/* Enclosed Obsidian Hall Floor */}
       <mesh position={[0, -0.85, -18.5]}>
         <boxGeometry args={[9.2, 0.3, 25]} />
         <meshStandardMaterial color="#070c18" metalness={0.75} roughness={0.38} />
       </mesh>
 
-      {/* Instanced Corridor Modules */}
-      <InstancedPrimitives primitives={wallPrims} transforms={wallTransforms} />
-      <InstancedPrimitives primitives={ceilingPrims} transforms={ceilingTransforms} />
-      <InstancedPrimitives primitives={columnPrims} transforms={columnTransforms} />
+      {/* Merged Static Hall Walls, Ceilings & Columns (<= 4 draw calls total) */}
+      {mergedHallBatches.map((b, idx) => (
+        <mesh key={idx} geometry={b.geometry} material={b.material} frustumCulled={false} />
+      ))}
 
       {/* Overhead Soft Additive Ceiling Spotlight Cones over Relics */}
       {[
@@ -276,7 +295,7 @@ export default function ChapterArchive({
         { x: 2.4, z: -22.7, active: activeStationId === "relic-1" },
       ].map((s, idx) => (
         <mesh key={idx} position={[s.x, 3.1, s.z]}>
-          <coneGeometry args={[2.1, 4.4, 16, 1, true]} />
+          <coneGeometry args={[2.1, 4.4, 14, 1, true]} />
           <meshBasicMaterial
             color="#4ea8ff"
             transparent
@@ -288,7 +307,7 @@ export default function ChapterArchive({
         </mesh>
       ))}
 
-      {/* Relic 0: Portrait Monolith (hero-portrait.webp, 955x1799) */}
+      {/* Relic 0: Portrait Monolith */}
       {portraitMono && (
         <RelicMonolithInstance
           rootObject={portraitMono}
@@ -303,7 +322,7 @@ export default function ChapterArchive({
         />
       )}
 
-      {/* Relic 1: Landscape Monolith (hero-workstation.webp, 2399x1356) */}
+      {/* Relic 1: Landscape Monolith */}
       {landscapeMono && (
         <RelicMonolithInstance
           rootObject={landscapeMono}

@@ -24,16 +24,17 @@ const FILAMENT_PULSE_FRAGMENT = /* glsl */ `
   uniform float uTime;
   varying vec2 vUv;
   void main() {
-    float wave = 0.5 + 0.5 * sin(vUv.y * 12.0 - uTime * 3.8);
-    float pulse = pow(wave, 3.0);
-    vec3 col = mix(vec3(0.08, 0.35, 0.85), vec3(0.45, 0.86, 1.0), pulse);
-    float alpha = 0.32 + pulse * 0.65;
+    float wave = 0.5 + 0.5 * sin(vUv.y * 14.0 - uTime * 4.2);
+    float pulse = pow(wave, 2.4);
+    vec3 col = mix(vec3(0.12, 0.45, 0.96), vec3(0.55, 0.90, 1.0), pulse);
+    float alpha = 0.42 + pulse * 0.58;
     gl_FragColor = vec4(col * alpha, alpha);
   }
 `;
 
 interface ChapterGardenProps {
   lod: "high" | "low";
+  activeChapterIdx: number;
   activeStationId: string;
   activeStationInChapter: number;
   reducedMotion: boolean;
@@ -41,12 +42,14 @@ interface ChapterGardenProps {
 
 export default function ChapterGarden({
   lod,
+  activeChapterIdx,
   activeStationId,
   activeStationInChapter,
   reducedMotion,
 }: ChapterGardenProps) {
   const gltf = useGLTF(getBundleUrl("garden", lod));
   const isLow = lod === "low";
+  const groupRef = useRef<THREE.Group>(null);
 
   const droneRef = useRef<THREE.Group>(null);
   const armBaseRef = useRef<THREE.Object3D | null>(null);
@@ -91,8 +94,8 @@ export default function ChapterGarden({
     const junctions: InstanceTransform[] = [];
     const filaments: InstanceTransform[] = [];
 
-    const centerHub = new THREE.Vector3(0, 1.35, -97);
-    const satCount = isLow ? 1 : 2;
+    const centerHub = new THREE.Vector3(0, 1.45, -97);
+    const satCount = isLow ? 3 : 4;
     const up = new THREE.Vector3(0, 0, 1);
 
     const pushFilament = (p0: THREE.Vector3, p1: THREE.Vector3) => {
@@ -105,36 +108,52 @@ export default function ChapterGarden({
       filaments.push({
         position: [mid.x, mid.y, mid.z],
         rotation: [e.x, e.y, e.z],
-        scale: [1, 1, len],
+        scale: [1.15, 1.15, len],
       });
     };
 
+    junctions.push({ position: [centerHub.x, centerHub.y, centerHub.z], scale: 1.35 });
+
+    const ringAnchors: THREE.Vector3[] = [];
     skillCategories.forEach((_, idx) => {
       const ang = (idx / skillCategories.length) * Math.PI * 2 + 0.35;
-      const cx = Math.cos(ang) * 2.85;
-      const cz = -97 + Math.sin(ang) * 2.85;
-      const cy = 1.05 + (idx % 2) * 0.25;
+      const cx = Math.cos(ang) * 2.55;
+      const cz = -97 + Math.sin(ang) * 2.55;
+      const cy = 1.05 + (idx % 2) * 0.3;
       const mainPt = new THREE.Vector3(cx, cy, cz);
       clusters.push(mainPt);
-      nodes.push({ position: [cx, cy, cz], scale: 1.0 });
+      nodes.push({ position: [cx, cy, cz], scale: 1.05 });
 
-      const jPt = new THREE.Vector3(cx * 0.52, (cy + centerHub.y) * 0.5, -97 + Math.sin(ang) * 1.45);
-      junctions.push({ position: [jPt.x, jPt.y, jPt.z], scale: 1.0 });
+      const jPt = new THREE.Vector3(cx * 0.52, (cy + centerHub.y) * 0.5, -97 + Math.sin(ang) * 1.3);
+      junctions.push({ position: [jPt.x, jPt.y, jPt.z], scale: 0.95 });
       pushFilament(mainPt, jPt);
       pushFilament(jPt, centerHub);
+      ringAnchors.push(mainPt);
 
+      const satPts: THREE.Vector3[] = [];
       for (let sIdx = 0; sIdx < satCount; sIdx++) {
-        const sAng = ang + (sIdx === 0 ? -0.42 : 0.44);
-        const sRad = 3.9 + sIdx * 0.55;
+        const offsetAng = ((sIdx - (satCount - 1) * 0.5) / Math.max(1, satCount - 1)) * 0.95;
+        const sAng = ang + offsetAng;
+        const sRad = 3.55 + (sIdx % 2) * 0.72;
         const sPt = new THREE.Vector3(
           Math.cos(sAng) * sRad,
-          1.45 + sIdx * 0.42,
+          0.95 + ((sIdx + idx) % 3) * 0.44,
           -97 + Math.sin(sAng) * sRad,
         );
-        nodes.push({ position: [sPt.x, sPt.y, sPt.z], scale: 0.64 });
+        nodes.push({ position: [sPt.x, sPt.y, sPt.z], scale: 0.58 });
         pushFilament(mainPt, sPt);
+        satPts.push(sPt);
+      }
+      // Cross-link satellites within same skill category cluster for dense network lattice
+      for (let sIdx = 0; sIdx < satPts.length - 1; sIdx++) {
+        pushFilament(satPts[sIdx], satPts[sIdx + 1]);
       }
     });
+
+    // Cross-cluster bridge filaments connecting adjacent skillCategories hubs
+    for (let idx = 0; idx < ringAnchors.length; idx++) {
+      pushFilament(ringAnchors[idx], ringAnchors[(idx + 1) % ringAnchors.length]);
+    }
 
     return {
       nodeTransforms: nodes,
@@ -144,7 +163,6 @@ export default function ChapterGarden({
     };
   }, [isLow]);
 
-  // Populate instanced filament pulse overlay beams
   useLayoutEffect(() => {
     const mesh = pulseMeshRef.current;
     if (!mesh || filamentTransforms.length === 0) return;
@@ -160,7 +178,7 @@ export default function ChapterGarden({
     mesh.instanceMatrix.needsUpdate = true;
   }, [filamentTransforms]);
 
-  const pulseGeom = useMemo(() => new THREE.CylinderGeometry(0.018, 0.018, 1.0, 6, 1, true), []);
+  const pulseGeom = useMemo(() => new THREE.CylinderGeometry(0.022, 0.022, 1.0, 6, 1, true), []);
   useEffect(() => {
     pulseGeom.rotateX(Math.PI / 2);
     return () => {
@@ -175,8 +193,11 @@ export default function ChapterGarden({
   const activeCatColor = skillCategories[targetCategoryIdx]?.color ?? "#4ea8ff";
 
   useFrame((state) => {
+    if (groupRef.current) {
+      groupRef.current.visible = activeChapterIdx >= 2 && activeChapterIdx <= 4;
+    }
     const t = state.clock.getElapsedTime();
-    if (!reducedMotion) {
+    if (!reducedMotion && activeChapterIdx >= 2 && activeChapterIdx <= 4) {
       pulseUniforms.uTime.value = t;
       if (droneRef.current) {
         const px = Math.sin(t * 0.72) * 3.1;
@@ -187,32 +208,27 @@ export default function ChapterGarden({
         droneRef.current.rotation.z = Math.sin(t * 1.45) * 0.1;
       }
       if (armBaseRef.current) {
-        const targetYaw = (targetCategoryIdx / skillCategories.length) * Math.PI * 2 + 0.35;
-        const desired = -targetYaw + Math.sin(t * 0.55) * 0.22;
+        const desired = -0.7 + Math.sin(t * 0.5) * 0.28 + targetCategoryIdx * 0.22;
         armBaseRef.current.rotation.y = THREE.MathUtils.lerp(
           armBaseRef.current.rotation.y,
           desired,
           0.06,
         );
       }
-      if (armShoulderRef.current) {
-        armShoulderRef.current.rotation.x = 0.52 + Math.sin(t * 0.85) * 0.14;
-      }
-      if (armElbowRef.current) {
-        armElbowRef.current.rotation.x = -1.18 + Math.cos(t * 0.9) * 0.18;
-      }
+      if (armShoulderRef.current) armShoulderRef.current.rotation.x = 0.52 + Math.sin(t * 0.85) * 0.14;
+      if (armElbowRef.current) armElbowRef.current.rotation.x = -1.18 + Math.cos(t * 0.9) * 0.18;
     }
   });
 
   return (
-    <group>
+    <group ref={groupRef}>
       {/* Subtle Garden Floor Platform */}
       <mesh position={[0, -0.85, -97]}>
-        <cylinderGeometry args={[5.8, 6.4, 0.35, isLow ? 16 : 32]} />
+        <cylinderGeometry args={[6.2, 6.8, 0.35, isLow ? 16 : 32]} />
         <meshStandardMaterial color="#070d1b" metalness={0.78} roughness={0.36} />
       </mesh>
 
-      {/* Instanced Neural Clusters, Junctions & Silver Filaments */}
+      {/* Instanced Dense Neural Clusters, Junctions & Silver Filaments */}
       <InstancedPrimitives primitives={nodePrims} transforms={nodeTransforms} />
       <InstancedPrimitives primitives={junctionPrims} transforms={junctionTransforms} />
       <InstancedPrimitives primitives={filamentPrims} transforms={filamentTransforms} />
@@ -235,8 +251,8 @@ export default function ChapterGarden({
         </instancedMesh>
       )}
 
-      {/* Tending Robotic Arm at Garden Core */}
-      <group position={[0, -0.68, -97]} scale={0.95}>
+      {/* Smaller Tending Arm placed off to the side so it never blocks the Skills card */}
+      <group position={[-3.4, -0.72, -97.6]} scale={0.58}>
         <primitive object={armScene} />
       </group>
 
@@ -245,12 +261,12 @@ export default function ChapterGarden({
         <primitive object={droneScene} />
       </group>
 
-      {/* Soft Category Beacon Light */}
+      {/* Active Category Cluster Highlight Light */}
       <pointLight
-        position={[activeClusterPos.x, activeClusterPos.y + 0.9, activeClusterPos.z]}
+        position={[activeClusterPos.x, activeClusterPos.y + 1.15, activeClusterPos.z + 0.8]}
         color={activeCatColor}
-        intensity={3.6}
-        distance={9}
+        intensity={5.4}
+        distance={11}
         decay={2}
       />
     </group>

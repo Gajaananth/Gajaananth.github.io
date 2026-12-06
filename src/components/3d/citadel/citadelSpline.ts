@@ -90,8 +90,8 @@ export function computeStationKnots(): StationKnot[] {
       idx === CITADEL_STATIONS.length - 1
         ? 1
         : bounds.startNorm + (st.indexInChapter + 1) * slice;
-    // Station 0 is waypoint 0; station 1+ follow the inserted Hero->Archive arc waypoint
-    const splineT = idx === 0 ? 0 : (idx + 1) / totalWaypoints;
+    const totalSegments = totalWaypoints; // posPoints.length - 1 === CITADEL_STATIONS.length
+    const splineT = idx === 0 ? 0 : (idx + 1) / totalSegments;
     knots.push({ stationIndex: idx, startNorm, endNorm, splineT });
   });
 
@@ -129,14 +129,14 @@ export function buildCitadelSplines(isPortrait: boolean) {
   posPoints.splice(
     1,
     0,
-    isPortrait ? new THREE.Vector3(0, 2.9, 2.5) : new THREE.Vector3(-2.3, 2.3, 2.6),
+    isPortrait ? new THREE.Vector3(0, 1.9, 2.5) : new THREE.Vector3(-2.1, 2.2, 2.6),
   );
 
   const lookPoints = CITADEL_STATIONS.map((c) => {
     const [x, y, z] = isPortrait ? c.portraitLook : c.landscapeLook;
     return new THREE.Vector3(x, y, z);
   });
-  lookPoints.splice(1, 0, new THREE.Vector3(0, 1.0, -9.0));
+  lookPoints.splice(1, 0, new THREE.Vector3(0, isPortrait ? -1.4 : 0.9, -9.0));
 
   return {
     positionCurve: new THREE.CatmullRomCurve3(posPoints, false, "catmullrom", 0.4),

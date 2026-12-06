@@ -149,7 +149,7 @@ export const RELIC_STATIONS_COUNT = 2;
 export function buildAllStations(): StationMeta[] {
   const list: StationMeta[] = [];
 
-  // 1. Arrival (Hero)
+  // 1. Arrival (Hero): Portrait aims below Core so Core fills top 40% cleanly above card
   list.push({
     id: "hero-core",
     chapterId: "hero",
@@ -161,9 +161,9 @@ export function buildAllStations(): StationMeta[] {
     landscapePos: [0.35, 0.75, 11.4],
     landscapeLook: [-1.55, 0.35, 0],
     landscapeFov: 45,
-    portraitPos: [0, 1.15, 13.4],
-    portraitLook: [0, 0.15, 0],
-    portraitFov: 56,
+    portraitPos: [0, 0.95, 10.6],
+    portraitLook: [0, -2.05, 0],
+    portraitFov: 52,
     fogColor: "#030714",
     fogDensity: 0.023,
   });
@@ -183,9 +183,9 @@ export function buildAllStations(): StationMeta[] {
       landscapePos: [side * -1.35, 1.4, z + 5.2],
       landscapeLook: [side * 1.4, 1.15, z - 2.2],
       landscapeFov: 45,
-      portraitPos: [0, 1.75, z + 5.6],
-      portraitLook: [side * 0.9, 1.1, z - 2.4],
-      portraitFov: 55,
+      portraitPos: [side * 0.25, 1.35, z + 5.0],
+      portraitLook: [side * 2.15, -1.25, z - 2.2],
+      portraitFov: 54,
       fogColor: "#040917",
       fogDensity: 0.022,
     });
@@ -206,9 +206,9 @@ export function buildAllStations(): StationMeta[] {
       landscapePos: [side * -1.6, 1.45, z + 4.3],
       landscapeLook: [side * 2.55, 0.95, z],
       landscapeFov: 46,
-      portraitPos: [0, 2.05, z + 4.8],
-      portraitLook: [side * 1.8, 0.95, z],
-      portraitFov: 57,
+      portraitPos: [side * 0.6, 1.4, z + 5.4],
+      portraitLook: [side * 2.85, -1.1, z],
+      portraitFov: 54,
       fogColor: "#030816",
       fogDensity: 0.02,
     });
@@ -227,12 +227,12 @@ export function buildAllStations(): StationMeta[] {
       indexInChapter: i,
       totalInChapter: skillCategories.length,
       holdSvh: 75,
-      landscapePos: [cx * 1.15 + 0.6, 1.85, cz + 6.8],
-      landscapeLook: [cx * 0.35 - 1.85, 1.05, cz - 0.8],
+      landscapePos: [cx * 0.9 + 0.4, 2.05, cz + 7.2],
+      landscapeLook: [cx * 0.35 + 1.4, 1.05, cz - 0.8],
       landscapeFov: 46,
-      portraitPos: [cx * 0.65, 2.25, cz + 7.2],
-      portraitLook: [cx * 0.35, 1.0, cz - 0.8],
-      portraitFov: 56,
+      portraitPos: [cx * 0.5, 1.95, cz + 6.8],
+      portraitLook: [cx * 0.55, -0.85, cz - 0.5],
+      portraitFov: 54,
       fogColor: "#040c1f",
       fogDensity: 0.018,
     });
@@ -253,9 +253,9 @@ export function buildAllStations(): StationMeta[] {
       landscapePos: [side * -0.95, 1.25, z + 3.8],
       landscapeLook: [side * 2.1, 1.05, z],
       landscapeFov: 45,
-      portraitPos: [0, 1.5, z + 4.3],
-      portraitLook: [side * 1.6, 1.0, z],
-      portraitFov: 55,
+      portraitPos: [side * 0.45, 1.25, z + 4.3],
+      portraitLook: [side * 2.2, -0.85, z],
+      portraitFov: 54,
       fogColor: "#040918",
       fogDensity: 0.02,
     });
@@ -276,15 +276,16 @@ export function buildAllStations(): StationMeta[] {
       landscapePos: [side * -0.7, 1.65, z + 5.0],
       landscapeLook: [side * 0.65, 1.55, z - 6.0],
       landscapeFov: 46,
-      portraitPos: [0, 2.05, z + 5.6],
-      portraitLook: [side * 0.45, 1.55, z - 6.5],
-      portraitFov: 57,
+      portraitPos: [side * 0.25, 1.45, z + 5.2],
+      portraitLook: [side * 1.15, -1.05, z - 3.5],
+      portraitFov: 54,
       fogColor: "#030713",
       fogDensity: 0.016,
     });
   });
 
   // 6. The Signal Tower (Contact + Footer, ~100svh)
+  // Desktop puts form on left & Tower + Beam on right; Phone puts Tower + Beam in top 40%
   list.push({
     id: "signal-tower",
     chapterId: "contact",
@@ -293,12 +294,12 @@ export function buildAllStations(): StationMeta[] {
     indexInChapter: 0,
     totalInChapter: 1,
     holdSvh: 100,
-    landscapePos: [-1.5, 2.35, -150.0],
-    landscapeLook: [-0.35, 5.1, -165.0],
+    landscapePos: [-4.2, 2.55, -147.2],
+    landscapeLook: [-3.9, 4.45, -165.0],
     landscapeFov: 48,
-    portraitPos: [0, 2.65, -147.5],
-    portraitLook: [0, 5.4, -165.0],
-    portraitFov: 58,
+    portraitPos: [0, 3.15, -138.2],
+    portraitLook: [0, -1.8, -165.0],
+    portraitFov: 56,
     fogColor: "#030611",
     fogDensity: 0.013,
   });

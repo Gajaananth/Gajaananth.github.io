@@ -60,7 +60,8 @@ export default function CitadelScene({
 }: CitadelSceneProps) {
   const { camera, size, gl } = useThree();
   const isPortrait = size.height > size.width;
-  const lod: "high" | "low" = isLowTier || isMobile ? "low" : "high";
+  const lowMode = isMobile || isLowTier;
+  const lod: "high" | "low" = lowMode ? "low" : "high";
 
   const [stationSnap, setStationSnap] = useState(() => {
     const idx = citadelState.activeStationIndex;
@@ -92,12 +93,12 @@ export default function CitadelScene({
   const mountedSet = useMemo(() => {
     const active: BundleId[] = [];
     for (const b of CITADEL_BUNDLES) {
-      if (shouldMountBundle(b, activeChapterIdx)) active.push(b.id);
+      if (shouldMountBundle(b, activeChapterIdx, lowMode)) active.push(b.id);
     }
     return active;
-  }, [activeChapterIdx]);
+  }, [activeChapterIdx, lowMode]);
 
-  // Preload next chapter bundle ahead of camera; dispose stale bundles 2+ chapters behind
+  // Preload next chapter bundle ahead of camera; dispose stale bundles 2+ behind (1+ on phone)
   const prevMountedRef = useRef<Set<BundleId>>(new Set());
   useEffect(() => {
     const nextBundle = CITADEL_BUNDLES.find((b) => b.minChapter === activeChapterIdx + 1);
@@ -106,12 +107,12 @@ export default function CitadelScene({
     }
 
     for (const b of CITADEL_BUNDLES) {
-      if (shouldDisposeBundle(b, activeChapterIdx) && prevMountedRef.current.has(b.id)) {
+      if (shouldDisposeBundle(b, activeChapterIdx, lowMode) && prevMountedRef.current.has(b.id)) {
         clearBundleCache(b.id, lod);
       }
     }
     prevMountedRef.current = new Set(mountedSet);
-  }, [activeChapterIdx, lod, mountedSet]);
+  }, [activeChapterIdx, lod, lowMode, mountedSet]);
 
   const fogRef = useRef<THREE.FogExp2>(null);
   const splines = useMemo(() => buildCitadelSplines(isPortrait), [isPortrait]);
@@ -132,8 +133,8 @@ export default function CitadelScene({
     const st = CITADEL_STATIONS[stIdx];
     const nextSt = CITADEL_STATIONS[Math.min(CITADEL_STATIONS.length - 1, stIdx + 1)];
 
-    splines.positionCurve.getPointAt(splineT, targetPos);
-    splines.lookCurve.getPointAt(splineT, targetLook);
+    splines.positionCurve.getPoint(splineT, targetPos);
+    splines.lookCurve.getPoint(splineT, targetLook);
 
     if (!isMobile && !isLowTier && !reducedMotion) {
       pointerOffset.x = THREE.MathUtils.lerp(pointerOffset.x, state.pointer.x * 0.35, 0.06);
@@ -206,57 +207,66 @@ export default function CitadelScene({
       <directionalLight position={[7, 14, 9]} intensity={1.6} color="#e6f1ff" />
       <directionalLight position={[-8, 8, -40]} intensity={1.25} color="#4ea8ff" />
 
-      {/* Down-range transition gate silhouettes kept persistent across bundle swaps */}
-      {DOWNRANGE_GATE_ZS.map((gz) => (
-        <group key={gz} position={[0, 0, gz]}>
-          <mesh position={[-3.4, 2.2, 0]}>
-            <boxGeometry args={[0.8, 6.2, 1.1]} />
-            <meshStandardMaterial color="#0b1222" metalness={0.78} roughness={0.34} />
-          </mesh>
-          <mesh position={[3.4, 2.2, 0]}>
-            <boxGeometry args={[0.8, 6.2, 1.1]} />
-            <meshStandardMaterial color="#0b1222" metalness={0.78} roughness={0.34} />
-          </mesh>
-          <mesh position={[0, 5.1, 0]}>
-            <boxGeometry args={[8.2, 0.85, 1.25]} />
-            <meshStandardMaterial color="#14223d" metalness={0.82} roughness={0.3} />
-          </mesh>
-          <mesh position={[0, 4.64, 0.56]}>
-            <boxGeometry args={[5.8, 0.06, 0.06]} />
-            <meshBasicMaterial color="#4ea8ff" />
-          </mesh>
-        </group>
-      ))}
+      {/* Down-range transition gate silhouettes merged/instanced cleanly across chapters */}
+      {DOWNRANGE_GATE_ZS.map((gz, gIdx) => {
+        const gateMinCh = gIdx + 1;
+        const visibleGate = Math.abs(activeChapterIdx - gateMinCh) <= 1 || activeChapterIdx === gateMinCh + 1;
+        return (
+          <group key={gz} position={[0, 0, gz]} visible={visibleGate}>
+            <mesh position={[-3.4, 2.2, 0]}>
+              <boxGeometry args={[0.8, 6.2, 1.1]} />
+              <meshStandardMaterial color="#0b1222" metalness={0.78} roughness={0.34} />
+            </mesh>
+            <mesh position={[3.4, 2.2, 0]}>
+              <boxGeometry args={[0.8, 6.2, 1.1]} />
+              <meshStandardMaterial color="#0b1222" metalness={0.78} roughness={0.34} />
+            </mesh>
+            <mesh position={[0, 5.1, 0]}>
+              <boxGeometry args={[8.2, 0.85, 1.25]} />
+              <meshStandardMaterial color="#14223d" metalness={0.82} roughness={0.3} />
+            </mesh>
+            <mesh position={[0, 4.64, 0.56]}>
+              <boxGeometry args={[5.8, 0.06, 0.06]} />
+              <meshBasicMaterial color="#4ea8ff" />
+            </mesh>
+          </group>
+        );
+      })}
 
-      {/* Faint persistent Signal Tower horizon beam visible from Chapter 1 onward */}
+      {/* Persistent Signal Tower horizon beam visible from Chapter 1 onward */}
       <SignalTowerBeam
         position={[0, 38, -165]}
         height={74}
-        bottomRadius={0.82}
-        topRadius={0.18}
-        intensity={activeChapterIdx >= 5 ? 0.68 : 0.34}
+        bottomRadius={0.96}
+        topRadius={0.22}
+        intensity={activeChapterIdx >= 5 ? 0.78 : 0.4}
         reducedMotion={reducedMotion}
       />
 
       {/* Chapter 0-1: Arrival (Core Armillary + Dais + Hero Gate) */}
       {has("core-arrival") && (
         <Suspense fallback={<ArrivalGreyboxFallback />}>
-          <ChapterArrival lod={lod} reducedMotion={reducedMotion} />
+          <ChapterArrival
+            lod={lod}
+            activeChapterIdx={activeChapterIdx}
+            reducedMotion={reducedMotion}
+          />
         </Suspense>
       )}
 
-      {/* Chapter 2: Archive Halls (Instanced Hall Modules + Shader-mapped Relics) */}
+      {/* Chapter 2: Archive Halls (Merged Hall Modules + Shader-mapped Relics) */}
       {has("archive") && (
         <Suspense fallback={<ArchiveGreyboxFallback />}>
           <ChapterArchive
             lod={lod}
+            activeChapterIdx={activeChapterIdx}
             activeStationId={stationSnap.id}
             reducedMotion={reducedMotion}
           />
         </Suspense>
       )}
 
-      {/* Chapter 3: The Foundry (Instanced Gantry + Culled Vault Bays + 5 Archetypes + 12 Props) */}
+      {/* Chapter 3: The Foundry (Merged Gantry + Strictly Culled Vault Bays) */}
       {has("foundry") && (
         <Suspense fallback={<FoundryGreyboxFallback />}>
           <ChapterFoundry
@@ -269,11 +279,12 @@ export default function CitadelScene({
         </Suspense>
       )}
 
-      {/* Chapter 4: Neural Garden (Instanced Nodes/Filaments/Junctions + Shader Pulses + Drone + Tending Arm) */}
+      {/* Chapter 4: Neural Garden (Dense Instanced Nodes/Filaments/Junctions + Side Tending Arm) */}
       {has("garden") && (
         <Suspense fallback={<GardenGreyboxFallback />}>
           <ChapterGarden
             lod={lod}
+            activeChapterIdx={activeChapterIdx}
             activeStationId={stationSnap.id}
             activeStationInChapter={stationSnap.indexInChapter}
             reducedMotion={reducedMotion}
@@ -281,12 +292,14 @@ export default function CitadelScene({
         </Suspense>
       )}
 
-      {/* Chapter 4B: Credential Vault Annex (Instanced Alcoves + Unlocking Seals) */}
+      {/* Chapter 4B: Credential Vault Annex (Merged Alcoves + Active Neighbor Seals) */}
       {has("annex") && (
         <Suspense fallback={<AnnexGreyboxFallback />}>
           <ChapterAnnex
             lod={lod}
+            activeChapterIdx={activeChapterIdx}
             activeStationId={stationSnap.id}
+            activeStationInChapter={stationSnap.indexInChapter}
             reducedMotion={reducedMotion}
           />
         </Suspense>
@@ -297,6 +310,7 @@ export default function CitadelScene({
         <Suspense fallback={<BridgeTowerGreyboxFallback />}>
           <ChapterBridgeTower
             lod={lod}
+            activeChapterIdx={activeChapterIdx}
             activeStationId={stationSnap.id}
             reducedMotion={reducedMotion}
           />

@@ -9,6 +9,7 @@ import {
   disposeObject3D,
   extractAssetPrimitives,
   getBundleUrl,
+  mergePlacedObjects,
   type MeshPrimitive,
 } from "./citadelBundles";
 import { InstancedPrimitives, type InstanceTransform } from "./InstancedPrimitives";
@@ -159,7 +160,7 @@ function FoundryVaultUnit({
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = state.clock.getElapsedTime() + spec.posePhase;
-    const targetEmissive = woke ? 2.1 : 0.7;
+    const targetEmissive = woke ? 2.4 : 0.75;
 
     for (const m of emissiveMatsRef.current) {
       m.emissiveIntensity = THREE.MathUtils.lerp(m.emissiveIntensity, targetEmissive, 0.12);
@@ -169,15 +170,9 @@ function FoundryVaultUnit({
     const speed = woke ? 1.25 : 0.5;
 
     if (spec.archetype === "assembly-arm") {
-      if (armBaseRef.current) {
-        armBaseRef.current.rotation.y = Math.sin(t * 0.65 * speed) * 0.58;
-      }
-      if (armShoulderRef.current) {
-        armShoulderRef.current.rotation.x = 0.34 + Math.sin(t * 0.85 * speed) * 0.18;
-      }
-      if (armElbowRef.current) {
-        armElbowRef.current.rotation.x = -0.95 + Math.cos(t * 0.95 * speed) * 0.22;
-      }
+      if (armBaseRef.current) armBaseRef.current.rotation.y = Math.sin(t * 0.65 * speed) * 0.58;
+      if (armShoulderRef.current) armShoulderRef.current.rotation.x = 0.34 + Math.sin(t * 0.85 * speed) * 0.18;
+      if (armElbowRef.current) armElbowRef.current.rotation.x = -0.95 + Math.cos(t * 0.95 * speed) * 0.22;
     } else if (spec.archetype === "vault-forge") {
       if (vfOuterRef.current) vfOuterRef.current.rotation.y += dt * 0.55 * speed;
       if (vfInnerRef.current) vfInnerRef.current.rotation.z -= dt * 0.72 * speed;
@@ -218,10 +213,10 @@ function FoundryVaultUnit({
       )}
       {woke && (
         <pointLight
-          position={[0, 1.75, 0.35]}
+          position={[0, 1.95, 0.95]}
           color={spec.accentHex}
-          intensity={active ? 3.8 : 2.5}
-          distance={8.5}
+          intensity={active ? 5.6 : 2.8}
+          distance={9.5}
           decay={2}
         />
       )}
@@ -246,12 +241,24 @@ export default function ChapterFoundry({
 }: ChapterFoundryProps) {
   const gltf = useGLTF(getBundleUrl("foundry", lod));
   const isLow = lod === "low";
+  const groupRef = useRef<THREE.Group>(null);
 
-  const { bayObj, gantryPrims, dronePrims, machinesByKey, propsByKey } = useMemo(() => {
+  const { bayObj, gantryBatches, dronePrims, machinesByKey, propsByKey } = useMemo(() => {
     const s = gltf.scene;
     const bay = s.getObjectByName("Asset_VaultBay");
     const gantry = s.getObjectByName("Asset_FoundryGantryTruss");
     const drone = s.getObjectByName("Machine_FoundryDrone");
+
+    const gantryPlacements: { object: THREE.Object3D; matrix: THREE.Matrix4 }[] = [];
+    if (gantry) {
+      const dummy = new THREE.Object3D();
+      const zSteps = isLow ? [-34, -46, -58, -70, -82] : [-33, -39, -45, -51, -57, -63, -69, -75, -81];
+      for (const z of zSteps) {
+        dummy.position.set(0, -0.1, z);
+        dummy.updateMatrix();
+        gantryPlacements.push({ object: gantry, matrix: dummy.matrix.clone() });
+      }
+    }
 
     const machines: Record<string, THREE.Object3D> = {};
     for (const [arch, nodeName] of Object.entries(MACHINE_NODE_BY_ARCHETYPE)) {
@@ -267,19 +274,26 @@ export default function ChapterFoundry({
 
     return {
       bayObj: bay,
-      gantryPrims: gantry ? extractAssetPrimitives(gantry) : [],
+      gantryBatches: mergePlacedObjects(gantryPlacements),
       dronePrims: drone ? extractAssetPrimitives(drone) : [],
       machinesByKey: machines,
       propsByKey: propsMap,
     };
-  }, [gltf.scene]);
+  }, [gltf.scene, isLow]);
 
-  const gantryTransforms = useMemo<InstanceTransform[]>(() => {
-    const zSteps = isLow ? [-34, -46, -58, -70, -82] : [-33, -39, -45, -51, -57, -63, -69, -75, -81];
-    return zSteps.map((z) => ({ position: [0, -0.1, z] }));
-  }, [isLow]);
+  useEffect(() => {
+    return () => {
+      gantryBatches.forEach((b) => b.geometry.dispose());
+    };
+  }, [gantryBatches]);
 
-  // Determine focus vault index cleanly so only active vault & +/-2 neighbors render/animate
+  useFrame((state) => {
+    if (!groupRef.current) return;
+    // Hide entire Foundry outside +-1 chapter window (visible=false)
+    groupRef.current.visible =
+      activeChapterIdx >= 1 && activeChapterIdx <= 3 && state.camera.position.z < -8;
+  });
+
   const centerVaultIdx =
     activeChapterIdx < 2
       ? 0
@@ -288,7 +302,7 @@ export default function ChapterFoundry({
         : Math.max(0, Math.min(projects.length - 1, activeStationInChapter));
 
   return (
-    <group>
+    <group ref={groupRef}>
       {/* Enclosed Industrial Foundry Hall Envelope */}
       <group position={[0, 0, -58]}>
         <mesh position={[0, -0.75, 0]}>
@@ -309,14 +323,21 @@ export default function ChapterFoundry({
         </mesh>
       </group>
 
-      {/* Instanced Overhead Gantry Trusses */}
-      <InstancedPrimitives primitives={gantryPrims} transforms={gantryTransforms} />
+      {/* Merged Overhead Gantry Trusses (<= 3 draw calls total) */}
+      {gantryBatches.map((b, idx) => (
+        <mesh key={idx} geometry={b.geometry} material={b.material} frustumCulled={false} />
+      ))}
 
-      {/* Active Vault + Neighboring Vaults Only (Cull & freeze everything farther) */}
+      {/* Render ONLY active station + 1 neighbor on phones (max 2 vaults), +/-1 neighbor on desktop (max 3 vaults) */}
       {bayObj &&
         projects.map((proj, i) => {
-          const maxDelta = isLow ? 1 : 2;
-          if (Math.abs(i - centerVaultIdx) > maxDelta) return null;
+          const visibleOnPhone =
+            centerVaultIdx === projects.length - 1
+              ? i === centerVaultIdx || i === centerVaultIdx - 1
+              : i === centerVaultIdx || i === centerVaultIdx + 1;
+          const isRendered = isLow ? visibleOnPhone : Math.abs(i - centerVaultIdx) <= 1;
+          if (!isRendered) return null;
+
           const spec = getProjectMachine(proj);
           const mach = machinesByKey[spec.archetype];
           const prop = propsByKey[spec.propKind];

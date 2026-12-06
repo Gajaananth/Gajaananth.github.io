@@ -6,19 +6,63 @@ import { cloneSubtreeUnique, disposeObject3D, getBundleUrl } from "./citadelBund
 
 interface ChapterArrivalProps {
   lod: "high" | "low";
+  activeChapterIdx: number;
   reducedMotion: boolean;
 }
 
-export default function ChapterArrival({ lod, reducedMotion }: ChapterArrivalProps) {
+const CORE_AURA_VERT = /* glsl */ `
+  varying vec3 vNormalView;
+  varying vec3 vViewPos;
+  void main() {
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewPos = -mvPos.xyz;
+    vNormalView = normalize(normalMatrix * normal);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const CORE_AURA_FRAG = /* glsl */ `
+  uniform float uIntensity;
+  varying vec3 vNormalView;
+  varying vec3 vViewPos;
+  void main() {
+    float ndotv = max(dot(normalize(vNormalView), normalize(vViewPos)), 0.0);
+    float core = pow(ndotv, 2.6);
+    vec3 col = mix(vec3(0.14, 0.56, 1.0), vec3(0.68, 0.94, 1.0), core);
+    gl_FragColor = vec4(col * uIntensity * core, core * 0.85);
+  }
+`;
+
+export default function ChapterArrival({
+  lod,
+  activeChapterIdx,
+  reducedMotion,
+}: ChapterArrivalProps) {
   const gltf = useGLTF(getBundleUrl("core-arrival", lod));
 
+  const arrivalRootRef = useRef<THREE.Group>(null);
+  const coreOnlyRef = useRef<THREE.Group>(null);
   const coreGroupRef = useRef<THREE.Group>(null);
   const ringInnerRef = useRef<THREE.Object3D | null>(null);
   const ringMidRef = useRef<THREE.Object3D | null>(null);
   const ringOuterRef = useRef<THREE.Object3D | null>(null);
   const orbitalRef = useRef<THREE.Object3D | null>(null);
   const heartGlowRef = useRef<THREE.Object3D | null>(null);
+  const heartHaloRef = useRef<THREE.Mesh>(null);
   const heartMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+
+  const auraMaterial = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: CORE_AURA_VERT,
+        fragmentShader: CORE_AURA_FRAG,
+        uniforms: { uIntensity: { value: 1.05 } },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    [],
+  );
 
   const { coreScene, platformScene, gateScene } = useMemo(() => {
     const coreSrc = gltf.scene.getObjectByName("Asset_Core");
@@ -38,6 +82,9 @@ export default function ChapterArrival({ lod, reducedMotion }: ChapterArrivalPro
     if (heartGlowRef.current) {
       heartGlowRef.current.traverse((ch) => {
         if (ch instanceof THREE.Mesh && ch.material instanceof THREE.MeshStandardMaterial) {
+          ch.material.color.set("#b8f2ff");
+          ch.material.emissive.set("#5cd2ff");
+          ch.material.emissiveIntensity = 7.5;
           heartMatRef.current = ch.material;
         }
       });
@@ -48,14 +95,25 @@ export default function ChapterArrival({ lod, reducedMotion }: ChapterArrivalPro
 
   useEffect(() => {
     return () => {
+      auraMaterial.dispose();
       disposeObject3D(coreScene);
       disposeObject3D(platformScene);
       disposeObject3D(gateScene);
     };
-  }, [coreScene, platformScene, gateScene]);
+  }, [auraMaterial, coreScene, platformScene, gateScene]);
 
   useFrame((state, delta) => {
-    if (reducedMotion) return;
+    // Strictly hide Core rings & dais once camera passes Hero -> Archive gate
+    const inChapterWindow = activeChapterIdx <= 1;
+    if (arrivalRootRef.current) {
+      arrivalRootRef.current.visible = inChapterWindow;
+    }
+    const camZ = state.camera.position.z;
+    if (coreOnlyRef.current) {
+      coreOnlyRef.current.visible = activeChapterIdx === 0 && camZ > -6.0;
+    }
+
+    if (!inChapterWindow || reducedMotion) return;
     const dt = Math.min(delta, 0.05);
     const t = state.clock.getElapsedTime();
 
@@ -65,33 +123,44 @@ export default function ChapterArrival({ lod, reducedMotion }: ChapterArrivalPro
     if (orbitalRef.current) orbitalRef.current.rotation.z -= dt * 0.1;
 
     if (coreGroupRef.current) {
-      coreGroupRef.current.position.y = 0.5 + Math.sin(t * 0.72) * 0.1;
+      coreGroupRef.current.position.y = 0.52 + Math.sin(t * 0.72) * 0.08;
     }
 
-    // Two-beat cardiac heartbeat pulse on obsidian heart core
+    // Dual-beat cardiac pulse making the Core heart the brightest Hero focal element
     const beatCycle = (t * 0.78) % 1;
     const beatA = Math.exp(-Math.pow((beatCycle - 0.12) * 14, 2));
     const beatB = 0.65 * Math.exp(-Math.pow((beatCycle - 0.28) * 14, 2));
     const pulse = beatA + beatB;
     if (heartGlowRef.current) {
-      heartGlowRef.current.scale.setScalar(1 + pulse * 0.085);
+      heartGlowRef.current.scale.setScalar(1.06 + pulse * 0.1);
     }
     if (heartMatRef.current) {
-      heartMatRef.current.emissiveIntensity = 1.65 + pulse * 1.45;
+      heartMatRef.current.emissiveIntensity = 7.5 + pulse * 3.5;
+    }
+    auraMaterial.uniforms.uIntensity.value = 0.92 + pulse * 0.42;
+    if (heartHaloRef.current) {
+      heartHaloRef.current.scale.setScalar(1.0 + pulse * 0.08);
     }
   });
 
   return (
-    <group>
-      {/* Signature Core Armillary (Z: 0) */}
-      <group ref={coreGroupRef} position={[0, 0.5, 0]} scale={0.78}>
-        <primitive object={coreScene} />
-        <pointLight color="#3f9cff" intensity={4.8} distance={16} decay={2} />
-      </group>
+    <group ref={arrivalRootRef}>
+      {/* Core & Arrival Platform (strictly hidden once past Hero gate so Core never enters Archive) */}
+      <group ref={coreOnlyRef}>
+        <group ref={coreGroupRef} position={[0, 0.52, 0]} scale={0.78}>
+          <primitive object={coreScene} />
+          {/* Soft view-aligned radial halo so Heart radiates brightness cleanly on both HIGH & LOW */}
+          <mesh ref={heartHaloRef} renderOrder={3} material={auraMaterial}>
+            <sphereGeometry args={[1.22, 18, 18]} />
+          </mesh>
+          <pointLight position={[0, 0.1, 1.35]} color="#68d6ff" intensity={12} distance={11} decay={2} />
+          <pointLight position={[0, 0.1, -1.2]} color="#42b6ff" intensity={7} distance={9} decay={2} />
+          <pointLight position={[0.4, 2.2, 2.8]} color="#cbe4ff" intensity={4.8} distance={14} decay={2} />
+        </group>
 
-      {/* Arrival Dais Platform */}
-      <group position={[0, -0.45, 0]}>
-        <primitive object={platformScene} />
+        <group position={[0, -0.45, 0]}>
+          <primitive object={platformScene} />
+        </group>
       </group>
 
       {/* Hero -> Archive Transition Gate (Z: -6.5) */}

@@ -6,10 +6,9 @@ import { badges } from "../../../data/badges";
 import {
   cloneSubtreeUnique,
   disposeObject3D,
-  extractAssetPrimitives,
   getBundleUrl,
+  mergePlacedObjects,
 } from "./citadelBundles";
-import { InstancedPrimitives, type InstanceTransform } from "./InstancedPrimitives";
 
 interface SealLockInstanceProps {
   index: number;
@@ -86,7 +85,7 @@ function SealLockOverlay({
     if (crestMatRef.current) {
       crestMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(
         crestMatRef.current.emissiveIntensity,
-        unlocked ? 2.4 : 0.55,
+        unlocked ? 2.8 : 0.65,
         0.12,
       );
     }
@@ -106,7 +105,6 @@ function SealLockOverlay({
       <group ref={barRRef}>
         <primitive object={barR} />
       </group>
-      {/* Rotate seal ring concentrically around its center crest height (y=1.38) */}
       <group ref={ringRef} position={[0, 1.38, 0]}>
         <group position={[0, -1.38, 0]}>
           <primitive object={ring} />
@@ -115,10 +113,10 @@ function SealLockOverlay({
       <primitive object={crest} />
       {active && (
         <pointLight
-          position={[0, 1.45, 0.95]}
-          color="#4ea8ff"
-          intensity={3.0}
-          distance={6.5}
+          position={[0, 1.55, 1.3]}
+          color="#5ec0ff"
+          intensity={5.2}
+          distance={7.5}
           decay={2}
         />
       )}
@@ -128,22 +126,41 @@ function SealLockOverlay({
 
 interface ChapterAnnexProps {
   lod: "high" | "low";
+  activeChapterIdx: number;
   activeStationId: string;
+  activeStationInChapter: number;
   reducedMotion: boolean;
 }
 
 export default function ChapterAnnex({
   lod,
+  activeChapterIdx,
   activeStationId,
+  activeStationInChapter,
   reducedMotion,
 }: ChapterAnnexProps) {
   const gltf = useGLTF(getBundleUrl("annex", lod));
+  const isLow = lod === "low";
+  const groupRef = useRef<THREE.Group>(null);
 
-  const { housingPrims, barLTpl, barRTpl, ringTpl, crestTpl } = useMemo(() => {
+  const { mergedHousings, barLTpl, barRTpl, ringTpl, crestTpl } = useMemo(() => {
     const s = gltf.scene;
     const housing = s.getObjectByName("Alcove_Housing");
+    const placements: { object: THREE.Object3D; matrix: THREE.Matrix4 }[] = [];
+    if (housing) {
+      const dummy = new THREE.Object3D();
+      badges.forEach((_, i) => {
+        const z = -112 - i * 2.1;
+        const side = i % 2 === 0 ? -1 : 1;
+        dummy.position.set(side * 2.4, -0.55, z);
+        dummy.rotation.set(0, side * -0.25, 0);
+        dummy.updateMatrix();
+        placements.push({ object: housing, matrix: dummy.matrix.clone() });
+      });
+    }
+
     return {
-      housingPrims: housing ? extractAssetPrimitives(housing) : [],
+      mergedHousings: mergePlacedObjects(placements),
       barLTpl: s.getObjectByName("Alcove_LockBar_L"),
       barRTpl: s.getObjectByName("Alcove_LockBar_R"),
       ringTpl: s.getObjectByName("Alcove_SealRing"),
@@ -151,19 +168,27 @@ export default function ChapterAnnex({
     };
   }, [gltf.scene]);
 
-  const housingTransforms = useMemo<InstanceTransform[]>(() => {
-    return badges.map((_, i) => {
-      const z = -112 - i * 2.1;
-      const side = i % 2 === 0 ? -1 : 1;
-      return {
-        position: [side * 2.4, -0.55, z],
-        rotation: [0, side * -0.25, 0],
-      };
-    });
-  }, []);
+  useEffect(() => {
+    return () => {
+      mergedHousings.forEach((b) => b.geometry.dispose());
+    };
+  }, [mergedHousings]);
+
+  useFrame(() => {
+    if (groupRef.current) {
+      groupRef.current.visible = activeChapterIdx >= 3 && activeChapterIdx <= 5;
+    }
+  });
+
+  const centerSealIdx =
+    activeChapterIdx < 4
+      ? 0
+      : activeChapterIdx > 4
+        ? badges.length - 1
+        : Math.max(0, Math.min(badges.length - 1, activeStationInChapter));
 
   return (
-    <group>
+    <group ref={groupRef}>
       {/* Enclosed Credential Vault Annex Chamber */}
       <group position={[0, 0, -121]}>
         <mesh position={[0, -0.75, 0]}>
@@ -184,26 +209,32 @@ export default function ChapterAnnex({
         </mesh>
       </group>
 
-      {/* Instanced Obsidian Alcove Housings (badges.length = 9) */}
-      <InstancedPrimitives primitives={housingPrims} transforms={housingTransforms} />
+      {/* Merged Obsidian Alcove Housings (badges.length = 9 drawn in <= 3 calls) */}
+      {mergedHousings.map((b, idx) => (
+        <mesh key={idx} geometry={b.geometry} material={b.material} frustumCulled={false} />
+      ))}
 
-      {/* Animatable Lock Bars & Unlocking Seal Crests */}
+      {/* Animatable Lock Bars & Unlocking Seal Crests ONLY for active + neighbor seals (cuts draw calls) */}
       {barLTpl &&
         barRTpl &&
         ringTpl &&
         crestTpl &&
-        badges.map((badge, i) => (
-          <SealLockOverlay
-            key={badge.id}
-            index={i}
-            lockBarLTemplate={barLTpl}
-            lockBarRTemplate={barRTpl}
-            sealRingTemplate={ringTpl}
-            sealCrestTemplate={crestTpl}
-            active={activeStationId === `seal-${badge.id}`}
-            reducedMotion={reducedMotion}
-          />
-        ))}
+        badges.map((badge, i) => {
+          const maxDelta = isLow ? 1 : 2;
+          if (Math.abs(i - centerSealIdx) > maxDelta) return null;
+          return (
+            <SealLockOverlay
+              key={badge.id}
+              index={i}
+              lockBarLTemplate={barLTpl}
+              lockBarRTemplate={barRTpl}
+              sealRingTemplate={ringTpl}
+              sealCrestTemplate={crestTpl}
+              active={activeStationId === `seal-${badge.id}`}
+              reducedMotion={reducedMotion}
+            />
+          );
+        })}
     </group>
   );
 }

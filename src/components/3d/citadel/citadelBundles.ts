@@ -1,5 +1,6 @@
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 useGLTF.setDecoderPath("/draco/");
 
@@ -30,17 +31,33 @@ export function getBundleUrl(id: BundleId, lod: "high" | "low"): string {
   return `/models/bundle-${id}-${lod}.glb`;
 }
 
-export function shouldMountBundle(bundle: BundleMeta, activeChapterIdx: number): boolean {
-  // Always keep mounted within ~1 chapter ahead or behind
+export function shouldMountBundle(
+  bundle: BundleMeta,
+  activeChapterIdx: number,
+  isLowTier = false,
+): boolean {
+  if (isLowTier) {
+    // Drop the 3rd mounted bundle on phones: mount only active chapter + next chapter ahead
+    return (
+      activeChapterIdx >= bundle.minChapter - 1 &&
+      activeChapterIdx <= bundle.maxChapter
+    );
+  }
   return (
     activeChapterIdx >= bundle.minChapter - 1 &&
     activeChapterIdx <= bundle.maxChapter + 1
   );
 }
 
-export function shouldDisposeBundle(bundle: BundleMeta, activeChapterIdx: number): boolean {
-  // Dispose bundles that are 2+ chapters behind (or 2+ chapters ahead)
-  return activeChapterIdx - bundle.maxChapter >= 2;
+export function shouldDisposeBundle(
+  bundle: BundleMeta,
+  activeChapterIdx: number,
+  isLowTier = false,
+): boolean {
+  if (isLowTier) {
+    return activeChapterIdx - bundle.maxChapter >= 1 || bundle.minChapter - activeChapterIdx >= 2;
+  }
+  return activeChapterIdx - bundle.maxChapter >= 2 || bundle.minChapter - activeChapterIdx >= 2;
 }
 
 export function clearBundleCache(id: BundleId, lod: "high" | "low"): void {
@@ -80,33 +97,100 @@ export interface MeshPrimitive {
   scale: THREE.Vector3;
 }
 
+function normalizeForMerge(
+  geom: THREE.BufferGeometry,
+  transform: THREE.Matrix4,
+  needsColor: boolean,
+): THREE.BufferGeometry {
+  const g = geom.index ? geom.toNonIndexed() : geom.clone();
+  g.applyMatrix4(transform);
+  // Keep only core vertex attributes used by Citadel PBR materials so buckets always match
+  for (const attr of Object.keys(g.attributes)) {
+    if (attr !== "position" && attr !== "normal" && attr !== "color") {
+      g.deleteAttribute(attr);
+    }
+  }
+  if (!g.getAttribute("normal")) {
+    g.computeVertexNormals();
+  }
+  const posAttr = g.getAttribute("position");
+  if (needsColor && !g.getAttribute("color") && posAttr) {
+    const count = posAttr.count;
+    const white = new Float32Array(count * 3);
+    white.fill(1.0);
+    g.setAttribute("color", new THREE.BufferAttribute(white, 3));
+  } else if (!needsColor && g.getAttribute("color")) {
+    g.deleteAttribute("color");
+  }
+  return g;
+}
+
+export interface MergedMeshBatch {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+}
+
 /**
- * Extracts all Mesh leaf primitives under a named GLB root with local transforms baked in
- * so multi-material assets can be cleanly rendered via <instancedMesh> batches.
+ * Merges static placed Object3D transforms cleanly per shared material
+ * so tiled walls, trusses, bridge spans, and skylights draw in 1 call per material.
+ */
+export function mergePlacedObjects(
+  placements: { object: THREE.Object3D; matrix: THREE.Matrix4 }[],
+): MergedMeshBatch[] {
+  const buckets = new Map<
+    string,
+    { material: THREE.Material; geoms: { geom: THREE.BufferGeometry; mat: THREE.Matrix4 }[]; hasColor: boolean }
+  >();
+
+  for (const item of placements) {
+    item.object.updateMatrixWorld(true);
+    const invRoot = item.object.matrixWorld.clone().invert();
+    item.object.traverse((child) => {
+      if (!(child instanceof THREE.Mesh) || !child.geometry) return;
+      const mat = Array.isArray(child.material) ? child.material[0] : child.material;
+      if (!mat) return;
+      const key = `${mat.name || mat.uuid}_${mat instanceof THREE.MeshStandardMaterial ? mat.emissive.getHexString() : ""}`;
+      let entry = buckets.get(key);
+      if (!entry) {
+        entry = {
+          material: mat,
+          geoms: [],
+          hasColor: Boolean(child.geometry.getAttribute("color")),
+        };
+        buckets.set(key, entry);
+      } else if (child.geometry.getAttribute("color")) {
+        entry.hasColor = true;
+      }
+      const worldMat = new THREE.Matrix4().multiplyMatrices(item.matrix, new THREE.Matrix4().multiplyMatrices(invRoot, child.matrixWorld));
+      entry.geoms.push({ geom: child.geometry, mat: worldMat });
+    });
+  }
+
+  const out: MergedMeshBatch[] = [];
+  for (const entry of buckets.values()) {
+    const prepped = entry.geoms.map((g) => normalizeForMerge(g.geom, g.mat, entry.hasColor));
+    const merged = mergeGeometries(prepped, false);
+    prepped.forEach((g) => g.dispose());
+    if (merged) {
+      out.push({ geometry: merged, material: entry.material });
+    }
+  }
+  return out;
+}
+
+/**
+ * Merges all child meshes of one reusable asset per material so instancing an asset
+ * takes only 1 instanced draw call per material instead of 1 per sub-mesh.
  */
 export function extractAssetPrimitives(rootNode: THREE.Object3D): MeshPrimitive[] {
-  const primitives: MeshPrimitive[] = [];
-  rootNode.updateMatrixWorld(true);
-  const invRoot = rootNode.matrixWorld.clone().invert();
-  const relMatrix = new THREE.Matrix4();
-
-  rootNode.traverse((child) => {
-    if (child instanceof THREE.Mesh && child.geometry) {
-      relMatrix.multiplyMatrices(invRoot, child.matrixWorld);
-      const pos = new THREE.Vector3();
-      const quat = new THREE.Quaternion();
-      const scl = new THREE.Vector3();
-      relMatrix.decompose(pos, quat, scl);
-      primitives.push({
-        geometry: child.geometry,
-        material: child.material,
-        position: pos,
-        rotation: new THREE.Euler().setFromQuaternion(quat),
-        scale: scl,
-      });
-    }
-  });
-  return primitives;
+  const batches = mergePlacedObjects([{ object: rootNode, matrix: new THREE.Matrix4() }]);
+  return batches.map((b) => ({
+    geometry: b.geometry,
+    material: b.material,
+    position: new THREE.Vector3(0, 0, 0),
+    rotation: new THREE.Euler(0, 0, 0),
+    scale: new THREE.Vector3(1, 1, 1),
+  }));
 }
 
 /**
