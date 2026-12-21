@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import GlassPanel from "../ui/GlassPanel";
 import { projects, type Project } from "../data/projects";
-import { CHAPTER_LORE } from "../data/lore";
 import { useActiveStation } from "../hooks/useActiveStation";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
 
@@ -280,9 +279,7 @@ export default function Projects() {
           </div>
 
           <div className={`station-split ${isLeftBay ? "station-split-right" : "station-split-left"}`}>
-            <div className="station-viewport-window" aria-hidden="true">
-              <span className="station-lore-chip">{CHAPTER_LORE.projects.primary}</span>
-            </div>
+            <div className="station-viewport-window" aria-hidden="true" />
 
             <GlassPanel
               key={activeProject.id}
@@ -292,7 +289,10 @@ export default function Projects() {
                 <img
                   src={activeProject.image}
                   alt={`${activeProject.title} preview`}
+                  width={1200}
+                  height={675}
                   loading="eager"
+                  decoding="async"
                   className={activeProject.imageFit === "contain" || activeProject.id === "karuppu" ? "project-logo-image" : ""}
                 />
               </div>

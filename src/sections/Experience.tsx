@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import GlassPanel from "../ui/GlassPanel";
 import { experience } from "../data/experience";
-import { CHAPTER_LORE } from "../data/lore";
 import { useActiveStation } from "../hooks/useActiveStation";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
 
@@ -103,9 +102,7 @@ export default function Experience() {
           </div>
 
           <div className={`station-split ${isLeftPylon ? "station-split-right" : "station-split-left"}`}>
-            <div className="station-viewport-window" aria-hidden="true">
-              <span className="station-lore-chip">{CHAPTER_LORE.experience.primary}</span>
-            </div>
+            <div className="station-viewport-window" aria-hidden="true" />
 
             <div className="station-seal-stack">
               <GlassPanel key={activeItem.id} className="timeline-card station-card station-enter" tilt={false}>

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import GlassPanel from "../ui/GlassPanel";
 import { badges } from "../data/badges";
-import { CHAPTER_LORE } from "../data/lore";
 import { useActiveStation } from "../hooks/useActiveStation";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
 
@@ -110,14 +109,12 @@ export default function Badges() {
           </div>
 
           <div className={`station-split ${isLeftSeal ? "station-split-right" : "station-split-left"}`}>
-            <div className="station-viewport-window" aria-hidden="true">
-              <span className="station-lore-chip">{CHAPTER_LORE.badges.secondary}</span>
-            </div>
+            <div className="station-viewport-window" aria-hidden="true" />
 
             <div className="station-seal-stack">
               <GlassPanel key={activeBadge.id} className="badge-card badge-seal-unlock station-card station-enter" tilt={false}>
                 <div className="badge-art">
-                  <img src={activeBadge.image} alt="" loading="eager" />
+                  <img src={activeBadge.image} alt="" width={160} height={160} loading="eager" decoding="async" />
                 </div>
                 <div className="badge-copy">
                   <span>{activeBadge.issuer}</span>

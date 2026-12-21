@@ -1,7 +1,6 @@
 import { useState } from "react";
 import GlassPanel from "../ui/GlassPanel";
 import { skillCategories } from "../data/skills";
-import { CHAPTER_LORE } from "../data/lore";
 import { citadelState } from "../components/3d/citadel/citadelSpline";
 import { useActiveStation } from "../hooks/useActiveStation";
 
@@ -57,9 +56,7 @@ export default function Skills() {
           </div>
 
           <div className="station-split station-split-right">
-            <div className="station-viewport-window" aria-hidden="true">
-              <span className="station-lore-chip">{CHAPTER_LORE.skills.primary}</span>
-            </div>
+            <div className="station-viewport-window" aria-hidden="true" />
 
             <div className="station-skill-stack">
               <GlassPanel key={activeCategory.id} className="skill-tab active station-card station-enter" tilt={false}>

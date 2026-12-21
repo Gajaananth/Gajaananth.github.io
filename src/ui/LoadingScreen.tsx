@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
-import { CHAPTER_LORE } from "../data/lore";
 
 interface LoadingScreenProps {
   onDone: () => void;
@@ -34,7 +33,7 @@ export default function LoadingScreen({ onDone }: LoadingScreenProps) {
     <div
       className={`loading-screen ${stage === "out" ? "loading-screen-out" : ""}`}
       role="status"
-      aria-label="Entering The Signal Citadel"
+      aria-label="Loading portfolio"
     >
       <div className="loading-scan-line" aria-hidden="true" />
       <div className="loading-astrolabe" aria-hidden="true">
@@ -44,10 +43,6 @@ export default function LoadingScreen({ onDone }: LoadingScreenProps) {
         <div className="loading-core-diamond">
           <span>GN</span>
         </div>
-      </div>
-
-      <div className={`loading-tag ${stage !== "iris" ? "loading-tag-visible" : ""}`}>
-        {CHAPTER_LORE.void.primary}
       </div>
 
       <div className={`loading-name ${stage !== "iris" ? "loading-name-visible" : ""}`}>

@@ -119,7 +119,6 @@ export type ChapterId =
 export interface StationMeta {
   id: string;
   chapterId: ChapterId;
-  chapterLabel: string;
   sectionId: string;
   indexInChapter: number;
   totalInChapter: number;
@@ -134,14 +133,14 @@ export interface StationMeta {
   fogDensity: number;
 }
 
-export const CHAPTER_ORDER: { id: ChapterId; label: string; sectionId: string }[] = [
-  { id: "hero", label: "01 · Arrival", sectionId: "hero" },
-  { id: "about", label: "02 · Archive Halls", sectionId: "about" },
-  { id: "projects", label: "03 · The Foundry", sectionId: "projects" },
-  { id: "skills", label: "04 · Neural Garden", sectionId: "skills" },
-  { id: "badges", label: "04B · Credential Annex", sectionId: "badges" },
-  { id: "experience", label: "05 · Long Bridge", sectionId: "experience" },
-  { id: "contact", label: "06 · Signal Tower", sectionId: "contact" },
+export const CHAPTER_ORDER: { id: ChapterId; sectionId: string }[] = [
+  { id: "hero", sectionId: "hero" },
+  { id: "about", sectionId: "about" },
+  { id: "projects", sectionId: "projects" },
+  { id: "skills", sectionId: "skills" },
+  { id: "badges", sectionId: "badges" },
+  { id: "experience", sectionId: "experience" },
+  { id: "contact", sectionId: "contact" },
 ];
 
 export const RELIC_STATIONS_COUNT = 2;
@@ -153,7 +152,6 @@ export function buildAllStations(): StationMeta[] {
   list.push({
     id: "hero-core",
     chapterId: "hero",
-    chapterLabel: "Arrival",
     sectionId: "hero",
     indexInChapter: 0,
     totalInChapter: 1,
@@ -175,7 +173,6 @@ export function buildAllStations(): StationMeta[] {
     list.push({
       id: `relic-${i}`,
       chapterId: "about",
-      chapterLabel: "Archive Halls",
       sectionId: "about",
       indexInChapter: i,
       totalInChapter: RELIC_STATIONS_COUNT,
@@ -198,7 +195,6 @@ export function buildAllStations(): StationMeta[] {
     list.push({
       id: `vault-${proj.id}`,
       chapterId: "projects",
-      chapterLabel: "The Foundry",
       sectionId: "projects",
       indexInChapter: i,
       totalInChapter: projects.length,
@@ -222,7 +218,6 @@ export function buildAllStations(): StationMeta[] {
     list.push({
       id: `garden-${cat.id}`,
       chapterId: "skills",
-      chapterLabel: "Neural Garden",
       sectionId: "skills",
       indexInChapter: i,
       totalInChapter: skillCategories.length,
@@ -245,7 +240,6 @@ export function buildAllStations(): StationMeta[] {
     list.push({
       id: `seal-${badge.id}`,
       chapterId: "badges",
-      chapterLabel: "Credential Annex",
       sectionId: "badges",
       indexInChapter: i,
       totalInChapter: badges.length,
@@ -268,7 +262,6 @@ export function buildAllStations(): StationMeta[] {
     list.push({
       id: `span-${exp.id}`,
       chapterId: "experience",
-      chapterLabel: "Long Bridge",
       sectionId: "experience",
       indexInChapter: i,
       totalInChapter: experience.length,
@@ -289,7 +282,6 @@ export function buildAllStations(): StationMeta[] {
   list.push({
     id: "signal-tower",
     chapterId: "contact",
-    chapterLabel: "Signal Tower",
     sectionId: "contact",
     indexInChapter: 0,
     totalInChapter: 1,

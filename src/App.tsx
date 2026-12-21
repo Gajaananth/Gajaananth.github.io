@@ -5,7 +5,7 @@ import ScrollProgress from "./ui/ScrollProgress";
 import Navbar from "./ui/Navbar";
 import GlobalCanvas from "./ui/GlobalCanvas";
 import StationHud from "./ui/StationHud";
-import LoreInterlude from "./ui/LoreInterlude";
+import SectionSpacer from "./ui/SectionSpacer";
 import Hero from "./sections/Hero";
 import About from "./sections/About";
 import Experience from "./sections/Experience";
@@ -46,17 +46,17 @@ export default function App() {
       <StationHud />
       <main>
         <Hero />
-        <LoreInterlude chapterKey="about" />
+        <SectionSpacer />
         <About />
-        <LoreInterlude chapterKey="projects" />
+        <SectionSpacer />
         <Projects />
-        <LoreInterlude chapterKey="skills" />
+        <SectionSpacer />
         <Skills />
-        <LoreInterlude chapterKey="badges" />
+        <SectionSpacer />
         <Badges />
-        <LoreInterlude chapterKey="experience" />
+        <SectionSpacer />
         <Experience />
-        <LoreInterlude chapterKey="contact" />
+        <SectionSpacer />
         <Contact />
       </main>
       <Footer />

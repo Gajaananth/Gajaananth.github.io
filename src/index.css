@@ -43,11 +43,6 @@ a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
 ul { list-style: none; }
 
-.hero-portrait-chip,
-#about .station-relic-wrap {
-  display: none;
-}
-
 .container { width: var(--container); margin: 0 auto; position: relative; }
 .section {
   position: relative;
@@ -278,18 +273,10 @@ ul { list-style: none; }
   color: var(--text);
 }
 
-.loading-tag,
 .loading-name {
   opacity: 0;
   transform: translateY(10px);
   transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.loading-tag {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--accent-ice);
 }
 .loading-name {
   font-size: clamp(1.5rem, 3.8vw, 2.35rem);
@@ -300,7 +287,6 @@ ul { list-style: none; }
   background-clip: text;
   color: transparent;
 }
-.loading-tag-visible,
 .loading-name-visible {
   opacity: 1;
   transform: translateY(0);
@@ -344,38 +330,13 @@ ul { list-style: none; }
   pointer-events: none;
 }
 
-/* ---------- ~50svh Inter-Chapter Lore Interludes ---------- */
-.lore-interlude {
+/* ---------- Scroll transition between camera chapters ---------- */
+.section-spacer {
   position: relative;
   z-index: 1;
   min-height: 50svh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 16px;
   pointer-events: none;
 }
-.lore-interlude-pill {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: rgba(3, 6, 15, 0.72);
-  border: 1px solid rgba(190, 212, 240, 0.16);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.lore-code { color: var(--accent-ice); font-weight: 600; }
-.lore-sep { width: 14px; height: 1px; background: rgba(190, 212, 240, 0.28); }
-.lore-primary { color: var(--text); }
-.lore-secondary { color: var(--muted); }
 
 /* ---------- Cursor ---------- */
 .cursor-dot, .cursor-ring { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 998; will-change: transform; }
@@ -482,13 +443,6 @@ body.cursor-hover .cursor-ring {
   align-items: flex-start;
   gap: 16px;
 }
-.hero-lore-tag {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
 .hero-eyebrow {
   font-family: var(--font-mono);
   font-size: 0.78rem;
@@ -539,23 +493,6 @@ body.cursor-hover .cursor-ring {
 }
 .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-start; }
 
-/* Small secondary portrait badge so the 3D Core stays the Hero focal point */
-.hero-portrait-chip {
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  overflow: hidden;
-  border: 1px solid rgba(196, 218, 244, 0.36);
-  background: radial-gradient(circle at 50% 30%, rgba(78, 168, 255, 0.25), rgba(4, 8, 18, 0.92));
-  box-shadow: 0 0 22px rgba(78, 168, 255, 0.2);
-  flex-shrink: 0;
-}
-.hero-portrait-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-}
 .hero-stage-window {
   min-height: 44svh;
   pointer-events: none;
@@ -608,14 +545,20 @@ body.cursor-hover .cursor-ring {
   }
   .hero-name { font-size: clamp(2rem, 8vw, 2.75rem); }
   .hero-role { font-size: 0.9rem; }
-  .hero-portrait-chip { width: 48px; height: 48px; }
   .hero-actions-row { justify-content: center; gap: 10px; margin-top: 2px; }
   .hero-actions { justify-content: center; gap: 8px; }
   .hero-scroll-hint { display: none; }
 }
 
 /* ---------- About & Archive Hall Relics ---------- */
-.about-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 36px; align-items: start; }
+.about-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 36px;
+  align-items: start;
+  max-width: 860px;
+  margin: 0 auto;
+}
 .about-copy {
   position: relative;
   z-index: 1;
@@ -1039,7 +982,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   gap: 12px;
   pointer-events: none;
 }
-.station-hud-progress,
 .station-skip-contact,
 .station-scroll-top {
   pointer-events: auto;
@@ -1060,7 +1002,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   color: var(--silver);
 }
 .station-scroll-top {
-  display: none;
+  display: inline-flex;
   justify-content: center;
   width: 44px;
   min-width: 44px;
@@ -1074,16 +1016,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   border-color: var(--accent-ice);
   background: rgba(20, 40, 76, 0.85);
 }
-.station-hud-chapter { color: var(--text); font-weight: 600; }
-.station-hud-counter { color: var(--accent-ice); }
-.station-hud-pips { display: inline-flex; gap: 5px; align-items: center; }
-.station-hud-pip {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: rgba(190, 212, 240, 0.22);
-  transition: transform 0.25s ease, background 0.25s ease;
-}
-.station-hud-pip.passed { background: rgba(78, 168, 255, 0.55); }
-.station-hud-pip.active { background: var(--accent-ice); transform: scale(1.45); box-shadow: 0 0 8px var(--accent); }
 .station-hud-actions {
   display: inline-flex;
   align-items: center;
@@ -1238,8 +1170,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
 @media (max-width: 640px) {
   .station-hud { left: 10px; right: 10px; bottom: 10px; gap: 6px; }
-  .station-hud-pips { display: none; }
-  .station-hud-progress, .station-skip-contact { padding: 8px 10px; font-size: 0.61rem; letter-spacing: 0.08em; }
+  .station-skip-contact { padding: 8px 10px; font-size: 0.61rem; letter-spacing: 0.08em; }
   .quality-trigger { padding: 8px 10px; font-size: 0.61rem; }
 }
 
@@ -1307,18 +1238,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   padding: 12px;
   pointer-events: none;
 }
-.station-lore-chip {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--silver);
-  padding: 7px 13px;
-  border-radius: 999px;
-  background: rgba(3, 6, 15, 0.74);
-  border: 1px solid rgba(190, 212, 240, 0.18);
-}
-
 .station-card {
   background: linear-gradient(155deg, rgba(12, 20, 38, 0.84) 0%, rgba(4, 8, 18, 0.94) 100%);
 }
@@ -1353,14 +1272,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   gap: 10px;
   margin-bottom: 12px;
 }
-.station-lore-line {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent-ice);
-}
-.station-relic-wrap,
 .station-skill-stack,
 .station-seal-stack {
   display: flex;
@@ -1429,7 +1340,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .station-card,
   .station-seal-stack,
   .station-skill-stack,
-  .station-relic-wrap,
   #about .about-grid {
     max-height: 39svh;
     overflow-y: auto;
@@ -1457,73 +1367,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   #about .about-stat { padding: 5px 6px; }
   #about .about-stat strong { font-size: 0.88rem; }
   #about .about-stat span { font-size: 0.6rem; }
-  #about .station-bar { margin-bottom: 4px; }
-  #about .relic-frame { padding: 5px; }
-  #about .relic-image { max-height: 110px; object-fit: cover; }
-  #about .station-stepper { display: none; }
   .all-items-body { padding: 20px 16px 24px; }
-}
-
-/* ---------- Mystery Layer (Hidden Glyphs, Core Secret & Sentinel Trace) ---------- */
-.hidden-glyph-sigil {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 999px;
-  color: var(--accent-ice);
-  opacity: 0.45;
-  font-size: 0.9rem;
-  transition: opacity 0.22s ease, transform 0.22s ease, background 0.22s ease;
-}
-.hidden-glyph-sigil:hover,
-.hidden-glyph-sigil:focus-visible,
-.hidden-glyph-sigil.discovered {
-  opacity: 1;
-  background: rgba(24, 58, 108, 0.42);
-  transform: scale(1.06);
-}
-.mystery-whisper {
-  position: fixed;
-  top: calc(var(--nav-height) + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 98;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  max-width: min(92vw, 540px);
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(4, 10, 22, 0.9);
-  border: 1px solid rgba(110, 196, 255, 0.42);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 24px rgba(78, 168, 255, 0.22);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-.mystery-whisper-sigil { color: var(--accent-ice); }
-.mystery-whisper-count { color: var(--muted); font-size: 0.65rem; }
-.mystery-whisper-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  min-height: 28px;
-  color: var(--silver);
-  font-size: 1rem;
-}
-@media (max-width: 767px) {
-  .mystery-whisper {
-    top: 66px;
-    font-size: 0.64rem;
-    padding: 6px 12px;
-  }
 }
 
 /* ---------- Mobile layout cleanup ---------- */
@@ -1552,9 +1396,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     overflow: visible;
     padding: 14px 10px;
   }
-  .hero-lore-tag {
-    font-size: 0.58rem;
-  }
   .hero-eyebrow {
     font-size: 0.68rem;
   }
@@ -1576,10 +1417,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     min-height: 42px;
     padding: 10px 16px;
   }
-  .hero-portrait-chip {
-    display: none;
-  }
-
   .station-sticky-stage {
     height: 100svh;
     align-items: flex-end;
@@ -1681,7 +1518,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .station-card,
   .station-seal-stack,
   .station-skill-stack,
-  .station-relic-wrap,
   #about .about-grid {
     max-height: none;
     overflow: visible;
@@ -1791,13 +1627,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   .station-hud {
     bottom: max(8px, env(safe-area-inset-bottom, 0px));
-  }
-  .station-hud-progress,
-  .mystery-whisper {
-    display: none;
-  }
-  .station-scroll-top {
-    display: inline-flex;
   }
   .station-skip-contact {
     min-height: 40px;

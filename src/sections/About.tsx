@@ -1,52 +1,8 @@
 import GlassPanel from "../ui/GlassPanel";
 import { projects } from "../data/projects";
-import { CHAPTER_LORE } from "../data/lore";
 import { RELIC_STATIONS_COUNT } from "../data/stations";
-import { useActiveStation } from "../hooks/useActiveStation";
-import { citadelState } from "../components/3d/citadel/citadelSpline";
-import heroPortrait from "../assets/hero/hero-portrait.webp";
-import heroWorkstation from "../assets/hero/hero-workstation.webp";
-
-const RELICS = [
-  {
-    id: "relic-0",
-    src: heroPortrait,
-    alt: "Gajaananth, AI Engineer and Software Builder, sitting in a chair holding a mug",
-    lore: CHAPTER_LORE.about.primary,
-    tag: "RELIC 01 · ARCHITECT",
-    fitClass: "relic-frame-portrait",
-  },
-  {
-    id: "relic-1",
-    src: heroWorkstation,
-    alt: "Gajaananth's RGB-lit desk setup with dual monitors, PC tower and mechanical keyboard",
-    lore: CHAPTER_LORE.about.secondary,
-    tag: "RELIC 02 · CONSOLE",
-    fitClass: "relic-frame-workstation",
-  },
-] as const;
-
-function pad2(n: number) {
-  return String(n).padStart(2, "0");
-}
-
-function jumpToRelic(idx: number) {
-  const el = document.getElementById("about");
-  if (!el) return;
-  citadelState.flyBoostUntil = performance.now() + 1000;
-  const top = el.getBoundingClientRect().top + window.scrollY;
-  const slice = (el.offsetHeight - window.innerHeight * 0.35) / RELIC_STATIONS_COUNT;
-  window.scrollTo({ top: top + idx * slice + 24, behavior: "smooth" });
-}
 
 export default function About() {
-  const { station } = useActiveStation();
-  const activeRelicIdx =
-    station.chapterId === "about"
-      ? Math.min(RELIC_STATIONS_COUNT - 1, Math.max(0, station.indexInChapter))
-      : 0;
-  const activeRelic = RELICS[activeRelicIdx];
-
   return (
     <section
       id="about"
@@ -78,45 +34,6 @@ export default function About() {
                   <strong>Worldwide</strong>
                   <span>Remote work</span>
                 </GlassPanel>
-              </div>
-            </div>
-
-            <div className="station-relic-wrap">
-              <div className="station-bar">
-                <span className="station-lore-line">{activeRelic.lore}</span>
-                <span className="station-counter">
-                  {pad2(activeRelicIdx + 1)} / {pad2(RELIC_STATIONS_COUNT)}
-                </span>
-              </div>
-
-              <GlassPanel
-                key={activeRelic.id}
-                className={`relic-frame ${activeRelic.fitClass} station-enter`}
-                tilt={false}
-              >
-                <div className="relic-ring-glow" aria-hidden="true" />
-                <img
-                  src={activeRelic.src}
-                  alt={activeRelic.alt}
-                  className="relic-image"
-                  loading="eager"
-                />
-                <span className="relic-label" aria-hidden="true">
-                  {activeRelic.tag}
-                </span>
-              </GlassPanel>
-
-              <div className="station-stepper">
-                {RELICS.map((r, i) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    className={`station-dot-btn ${i === activeRelicIdx ? "active" : ""}`}
-                    onClick={() => jumpToRelic(i)}
-                  >
-                    {r.tag}
-                  </button>
-                ))}
               </div>
             </div>
           </div>
