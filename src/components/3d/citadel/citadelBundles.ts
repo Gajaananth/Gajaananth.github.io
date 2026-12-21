@@ -111,25 +111,38 @@ function normalizeForMerge(
   needsColor: boolean,
 ): THREE.BufferGeometry {
   const g = geom.index ? geom.toNonIndexed() : geom.clone();
-  g.applyMatrix4(transform);
   // Keep only core vertex attributes used by Citadel PBR materials so buckets always match
   for (const attr of Object.keys(g.attributes)) {
     if (attr !== "position" && attr !== "normal" && attr !== "color") {
       g.deleteAttribute(attr);
     }
   }
-  if (!g.getAttribute("normal")) {
-    g.computeVertexNormals();
+
+  for (const name of ["position", "normal", "color"] as const) {
+    const attr = g.getAttribute(name);
+    if (!attr) continue;
+
+    const values = new Float32Array(attr.count * 3);
+    for (let i = 0; i < attr.count; i++) {
+      const offset = i * 3;
+      values[offset] = attr.getX(i);
+      values[offset + 1] = attr.getY(i);
+      values[offset + 2] = attr.getZ(i);
+    }
+    g.setAttribute(name, new THREE.Float32BufferAttribute(values, 3));
   }
+
+  if (!g.getAttribute("normal")) g.computeVertexNormals();
+  g.applyMatrix4(transform);
+
   const posAttr = g.getAttribute("position");
   if (needsColor && !g.getAttribute("color") && posAttr) {
     const count = posAttr.count;
     const white = new Float32Array(count * 3);
     white.fill(1.0);
     g.setAttribute("color", new THREE.BufferAttribute(white, 3));
-  } else if (!needsColor && g.getAttribute("color")) {
-    g.deleteAttribute("color");
   }
+  if (!needsColor) g.deleteAttribute("color");
   return g;
 }
 

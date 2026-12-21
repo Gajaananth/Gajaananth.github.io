@@ -36,6 +36,15 @@ export default function StationHud() {
         </div>
       </div>
 
+      <button
+        type="button"
+        className="station-scroll-top"
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        aria-label="Scroll to top"
+      >
+        ↑
+      </button>
+
       <div className="station-hud-actions">
         <QualityToggle />
         {station.chapterId !== "contact" && (
