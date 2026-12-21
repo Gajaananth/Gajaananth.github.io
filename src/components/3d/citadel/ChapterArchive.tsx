@@ -8,6 +8,7 @@ import {
   getBundleUrl,
   mergePlacedObjects,
 } from "./citadelBundles";
+import { HiddenGlyphMesh } from "./HiddenGlyphMesh";
 import heroPortrait from "../../../assets/hero/hero-portrait.webp";
 import heroWorkstation from "../../../assets/hero/hero-workstation.webp";
 
@@ -338,6 +339,12 @@ export default function ChapterArchive({
           reducedMotion={reducedMotion}
         />
       )}
+
+      {/* Hidden Archive Glyph */}
+      <HiddenGlyphMesh
+        position={[0, 1.55, -18.5]}
+        reducedMotion={reducedMotion}
+      />
     </group>
   );
 }

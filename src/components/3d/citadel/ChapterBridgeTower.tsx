@@ -10,6 +10,7 @@ import {
   getBundleUrl,
   mergePlacedObjects,
 } from "./citadelBundles";
+import { HiddenGlyphMesh } from "./HiddenGlyphMesh";
 
 interface PylonUnitProps {
   index: number;
@@ -142,7 +143,7 @@ export default function ChapterBridgeTower({
     for (let i = 0; i < totalSky; i++) {
       const tpl = skyTemplates[i % 3];
       if (!tpl) continue;
-      dummy.position.set((i - (totalSky - 1) * 0.5) * 10.5, -12, -182 - ((i * 7) % 18));
+      dummy.position.set((i - (totalSky - 1) * 0.5) * 10.5, -10.2, -182 - ((i * 7) % 18));
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1.1, 1 + (i % 3) * 0.32, 1.1);
       dummy.updateMatrix();
@@ -174,15 +175,26 @@ export default function ChapterBridgeTower({
     };
   }, [mergedStaticBatches, towerScene]);
 
-  useFrame((_, delta) => {
+  const sentinelRef = useRef<THREE.Group>(null);
+
+  useFrame((state, delta) => {
     if (groupRef.current) {
       groupRef.current.visible = activeChapterIdx >= 4;
     }
     if (reducedMotion || activeChapterIdx < 4) return;
     const dt = Math.min(delta, 0.05);
+    const t = state.clock.getElapsedTime();
     if (ring1Ref.current) ring1Ref.current.rotation.y += dt * 0.35;
     if (ring2Ref.current) ring2Ref.current.rotation.y -= dt * 0.48;
     if (ring3Ref.current) ring3Ref.current.rotation.y += dt * 0.62;
+    if (sentinelRef.current) {
+      sentinelRef.current.position.set(
+        Math.sin(t * 0.55) * 2.3,
+        1.75 + Math.sin(t * 1.4) * 0.22,
+        -143.5 + Math.cos(t * 0.42) * 3.4,
+      );
+      sentinelRef.current.rotation.y = Math.atan2(Math.cos(t * 0.55), -Math.sin(t * 0.42));
+    }
   });
 
   const towerActive = activeStationId === "signal-tower";
@@ -193,6 +205,31 @@ export default function ChapterBridgeTower({
       {mergedStaticBatches.map((b, idx) => (
         <mesh key={idx} geometry={b.geometry} material={b.material} frustumCulled={false} />
       ))}
+
+      {/* Hidden Bridge Glyph */}
+      <HiddenGlyphMesh
+        position={[0, 2.8, -142.5]}
+        reducedMotion={reducedMotion}
+      />
+
+      {/* Sentinel Drone patrolling across Long Bridge truss */}
+      <group
+        ref={sentinelRef}
+        position={[1.8, 1.75, -143.5]}
+      >
+        <mesh>
+          <boxGeometry args={[0.38, 0.11, 0.46]} />
+          <meshStandardMaterial color="#121e34" metalness={0.82} roughness={0.26} />
+        </mesh>
+        <mesh position={[0, 0.07, 0]}>
+          <boxGeometry args={[0.58, 0.03, 0.16]} />
+          <meshStandardMaterial color="#cbd8eb" metalness={0.9} roughness={0.28} />
+        </mesh>
+        <mesh position={[0, -0.05, 0.18]}>
+          <sphereGeometry args={[0.055, 8, 8]} />
+          <meshBasicMaterial color="#5ec8ff" />
+        </mesh>
+      </group>
 
       {/* Experience Inscription Pylons (experience.length) */}
       {pylonTpl &&

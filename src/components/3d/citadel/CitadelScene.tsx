@@ -86,7 +86,7 @@ export default function CitadelScene({
 }: CitadelSceneProps) {
   const { camera, size, gl, invalidate } = useThree();
   const isPortrait = size.height > size.width;
-  const twoBundleWindow = spec.maxBundles === 2;
+  const twoBundleWindow = spec.maxBundles === 2 || (spec.tier === "medium" && isMobile);
   const heroLod = spec.heroLod;
   const chapterLod = spec.chapterLod;
 
@@ -268,16 +268,14 @@ export default function CitadelScene({
         />
       )}
 
-      {/* Lightweight shared environment for HIGH / MEDIUM; skipped on LOW for phone speed */}
-      {!spec.reducedEffects && (
-        <Environment resolution={spec.tier === "high" ? 64 : 32} frames={1}>
-          <Lightformer form="rect" intensity={2.2} color="#dcebff" scale={[14, 4, 1]} position={[0, 10, 4]} rotation={[Math.PI / 2, 0, 0]} />
-          <Lightformer form="rect" intensity={1.9} color="#9fd0ff" scale={[4, 12, 1]} position={[8, 4, 2]} rotation={[0, -Math.PI / 3, 0]} />
-          <Lightformer form="rect" intensity={2.1} color="#3b8eff" scale={[4, 12, 1]} position={[-8, 4, -6]} rotation={[0, Math.PI / 2.5, 0]} />
-        </Environment>
-      )}
+      {/* Shared static IBL environment (frames=1 = zero per-frame draw calls, keeps silver highlights crisp on LOW) */}
+      <Environment resolution={spec.tier === "high" ? 64 : spec.tier === "medium" ? 32 : 24} frames={1}>
+        <Lightformer form="rect" intensity={2.2} color="#dcebff" scale={[14, 4, 1]} position={[0, 10, 4]} rotation={[Math.PI / 2, 0, 0]} />
+        <Lightformer form="rect" intensity={1.9} color="#9fd0ff" scale={[4, 12, 1]} position={[8, 4, 2]} rotation={[0, -Math.PI / 3, 0]} />
+        <Lightformer form="rect" intensity={2.1} color="#3b8eff" scale={[4, 12, 1]} position={[-8, 4, -6]} rotation={[0, Math.PI / 2.5, 0]} />
+      </Environment>
 
-      <ambientLight intensity={spec.reducedEffects ? 0.56 : 0.44} color="#86aae0" />
+      <ambientLight intensity={spec.reducedEffects ? 0.52 : 0.44} color="#86aae0" />
       <directionalLight position={[7, 14, 9]} intensity={1.6} color="#e6f1ff" />
       <directionalLight position={[-8, 8, -40]} intensity={1.25} color="#4ea8ff" />
 
@@ -313,7 +311,7 @@ export default function CitadelScene({
         height={74}
         bottomRadius={0.96}
         topRadius={0.22}
-        intensity={activeChapterIdx >= 5 ? 0.78 : 0.4}
+        intensity={activeChapterIdx === 0 ? 0.56 : activeChapterIdx >= 5 ? 0.88 : 0.46}
         reducedMotion={reducedMotion}
       />
 
@@ -402,7 +400,7 @@ export default function CitadelScene({
         </Suspense>
       )}
 
-      {/* Tiered post-processing: HIGH (bloom + vignette + grain), MEDIUM (light bloom), LOW (none) */}
+      {/* Tiered post-processing: HIGH (bloom + vignette + grain), MEDIUM (light bloom with 3 levels), LOW (none) */}
       {spec.postprocessing === "full" && (
         <EffectComposer multisampling={0}>
           <Bloom luminanceThreshold={1.05} intensity={0.42} mipmapBlur />
@@ -412,7 +410,7 @@ export default function CitadelScene({
       )}
       {spec.postprocessing === "light-bloom" && (
         <EffectComposer multisampling={0}>
-          <Bloom luminanceThreshold={1.15} intensity={0.25} mipmapBlur />
+          <Bloom luminanceThreshold={1.15} intensity={0.25} levels={3} mipmapBlur />
         </EffectComposer>
       )}
     </>

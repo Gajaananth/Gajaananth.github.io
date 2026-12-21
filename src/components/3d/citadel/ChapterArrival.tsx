@@ -50,6 +50,7 @@ export default function ChapterArrival({
   const heartGlowRef = useRef<THREE.Object3D | null>(null);
   const heartHaloRef = useRef<THREE.Mesh>(null);
   const heartMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const secretBoostRef = useRef(0);
 
   const auraMaterial = useMemo(
     () =>
@@ -131,23 +132,41 @@ export default function ChapterArrival({
     const beatA = Math.exp(-Math.pow((beatCycle - 0.12) * 14, 2));
     const beatB = 0.65 * Math.exp(-Math.pow((beatCycle - 0.28) * 14, 2));
     const pulse = beatA + beatB;
+    secretBoostRef.current = Math.max(0, secretBoostRef.current - dt * 0.75);
+    const boost = secretBoostRef.current * 0.45;
     if (heartGlowRef.current) {
-      heartGlowRef.current.scale.setScalar(1.06 + pulse * 0.1);
+      heartGlowRef.current.scale.setScalar(1.06 + pulse * 0.1 + boost * 0.12);
     }
     if (heartMatRef.current) {
-      heartMatRef.current.emissiveIntensity = 7.5 + pulse * 3.5;
+      heartMatRef.current.emissiveIntensity = 7.85 + pulse * 3.5 + boost * 4.0;
     }
-    auraMaterial.uniforms.uIntensity.value = 0.92 + pulse * 0.42;
+    auraMaterial.uniforms.uIntensity.value = 0.96 + pulse * 0.44 + boost * 0.55;
     if (heartHaloRef.current) {
-      heartHaloRef.current.scale.setScalar(1.0 + pulse * 0.08);
+      heartHaloRef.current.scale.setScalar(1.0 + pulse * 0.08 + boost * 0.1);
     }
   });
+
+  const revealCoreSecret = () => {
+    secretBoostRef.current = 1;
+  };
 
   return (
     <group ref={arrivalRootRef}>
       {/* Core & Arrival Platform (strictly hidden once past Hero gate so Core never enters Archive) */}
       <group ref={coreOnlyRef}>
-        <group ref={coreGroupRef} position={[0, 0.52, 0]} scale={0.78}>
+        <group
+          ref={coreGroupRef}
+          position={[0, 0.52, 0]}
+          scale={0.78}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            revealCoreSecret();
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            revealCoreSecret();
+          }}
+        >
           <primitive object={coreScene} />
           {/* Soft view-aligned radial halo so Heart radiates brightness cleanly on both HIGH & LOW */}
           <mesh ref={heartHaloRef} renderOrder={3} material={auraMaterial}>

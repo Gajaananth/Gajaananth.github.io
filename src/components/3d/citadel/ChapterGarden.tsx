@@ -9,6 +9,7 @@ import {
   extractAssetPrimitives,
   getBundleUrl,
 } from "./citadelBundles";
+import { HiddenGlyphMesh } from "./HiddenGlyphMesh";
 import { InstancedPrimitives, type InstanceTransform } from "./InstancedPrimitives";
 
 const FILAMENT_PULSE_VERTEX = /* glsl */ `
@@ -257,9 +258,21 @@ export default function ChapterGarden({
       <group position={[-3.4, -0.72, -97.6]} scale={0.58}>
         <primitive object={armScene} />
       </group>
+      {/* Secondary wrist fill light on Tending Arm */}
+      <pointLight position={[-2.95, 1.1, -96.9]} color="#9ad2ff" intensity={1.9} distance={5.5} decay={2} />
 
-      {/* Reconnaissance Patrol Drone */}
-      <group ref={droneRef} position={[2.6, 2.35, -97]} scale={1.15}>
+      {/* Hidden Garden Glyph */}
+      <HiddenGlyphMesh
+        position={[0, 2.35, -97]}
+        reducedMotion={reducedMotion}
+      />
+
+      {/* Reconnaissance Patrol Drone (hover/tap pings sentinel trace) */}
+      <group
+        ref={droneRef}
+        position={[2.6, 2.35, -97]}
+        scale={1.15}
+      >
         <primitive object={droneScene} />
       </group>
 

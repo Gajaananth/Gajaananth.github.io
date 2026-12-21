@@ -12,12 +12,17 @@ export default defineConfig({
           groups: [
             {
               name: "three-core",
-              test: /node_modules[\\/]three/,
-              priority: 20,
+              test: /node_modules[\\/]three[\\/](build|src)[\\/]/,
+              priority: 25,
+            },
+            {
+              name: "three-postfx",
+              test: /node_modules[\\/](postprocessing|@react-three[\\/]postprocessing)/,
+              priority: 22,
             },
             {
               name: "r3f-drei",
-              test: /node_modules[\\/]@react-three/,
+              test: /node_modules[\\/](@react-three|three-stdlib|three[\\/]examples)/,
               priority: 15,
             },
             {

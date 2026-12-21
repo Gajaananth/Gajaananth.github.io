@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { projects } from "../../../data/projects";
 import { getProjectMachine, type ProjectMachineSpec } from "../../../data/stations";
 import {
+  buildMergedSubmeshGroup,
   cloneSubtreeUnique,
   disposeObject3D,
   extractAssetPrimitives,
@@ -12,6 +13,7 @@ import {
   mergePlacedObjects,
   type MeshPrimitive,
 } from "./citadelBundles";
+import { HiddenGlyphMesh } from "./HiddenGlyphMesh";
 import { InstancedPrimitives, type InstanceTransform } from "./InstancedPrimitives";
 
 const PROP_NODE_BY_KIND: Record<string, string> = {
@@ -82,9 +84,9 @@ function FoundryVaultUnit({
   const emissiveMatsRef = useRef<THREE.MeshStandardMaterial[]>([]);
 
   const { vaultGroup } = useMemo(() => {
-    const bay = cloneSubtreeUnique(bayTemplate);
+    const bay = buildMergedSubmeshGroup(bayTemplate);
     const machine = cloneSubtreeUnique(machineTemplate);
-    const prop = cloneSubtreeUnique(propTemplate);
+    const prop = buildMergedSubmeshGroup(propTemplate);
 
     const machineSocket = bay.getObjectByName("Socket_Machine");
     if (machineSocket) {
@@ -170,9 +172,10 @@ function FoundryVaultUnit({
     const speed = woke ? 1.25 : 0.5;
 
     if (spec.archetype === "assembly-arm") {
-      if (armBaseRef.current) armBaseRef.current.rotation.y = Math.sin(t * 0.65 * speed) * 0.58;
-      if (armShoulderRef.current) armShoulderRef.current.rotation.x = 0.34 + Math.sin(t * 0.85 * speed) * 0.18;
-      if (armElbowRef.current) armElbowRef.current.rotation.x = -0.95 + Math.cos(t * 0.95 * speed) * 0.22;
+      // Clamped joint limits keep shoulder/elbow hydraulic pistons aligned in sleeves
+      if (armBaseRef.current) armBaseRef.current.rotation.y = Math.sin(t * 0.65 * speed) * 0.52;
+      if (armShoulderRef.current) armShoulderRef.current.rotation.x = 0.28 + Math.sin(t * 0.85 * speed) * 0.14;
+      if (armElbowRef.current) armElbowRef.current.rotation.x = -0.88 + Math.cos(t * 0.95 * speed) * 0.18;
     } else if (spec.archetype === "vault-forge") {
       if (vfOuterRef.current) vfOuterRef.current.rotation.y += dt * 0.55 * speed;
       if (vfInnerRef.current) vfInnerRef.current.rotation.z -= dt * 0.72 * speed;
@@ -329,6 +332,12 @@ export default function ChapterFoundry({
       {gantryBatches.map((b, idx) => (
         <mesh key={idx} geometry={b.geometry} material={b.material} frustumCulled={false} />
       ))}
+
+      {/* Hidden Foundry Glyph */}
+      <HiddenGlyphMesh
+        position={[0, 3.85, -48.5]}
+        reducedMotion={reducedMotion}
+      />
 
       {/* Render ONLY active station + 1 neighbor on phones (max 2 vaults), +/-1 neighbor on desktop (max 3 vaults) */}
       {bayObj &&

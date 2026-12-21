@@ -193,10 +193,62 @@ export function mergePlacedObjects(
     const merged = mergeGeometries(prepped, false);
     prepped.forEach((g) => g.dispose());
     if (merged) {
-      out.push({ geometry: merged, material: entry.material });
+      const mat = tuneCitadelMaterial(entry.material, entry.hasColor);
+      out.push({ geometry: merged, material: mat });
     }
   }
   return out;
+}
+
+export function tuneCitadelMaterial<T extends THREE.Material>(
+  mat: T,
+  hasColorAttr: boolean,
+): T {
+  if (mat instanceof THREE.MeshStandardMaterial) {
+    mat.vertexColors = hasColorAttr;
+    if (mat.name.includes("BrushedSilver")) {
+      mat.envMapIntensity = 1.75;
+      mat.roughness = Math.min(mat.roughness, 0.3);
+      mat.color.setHex(0xdbe7f8);
+    } else if (mat.name.includes("Obsidian") || mat.name.includes("Slate")) {
+      mat.envMapIntensity = 1.38;
+      mat.roughness = Math.max(0.24, Math.min(mat.roughness, 0.36));
+    } else if (mat.name.includes("Recess")) {
+      mat.envMapIntensity = 1.15;
+    } else if (mat.name.includes("ElectricBlue")) {
+      mat.color.set("#4ca8ff");
+      mat.emissive.set("#369aff");
+    }
+    mat.needsUpdate = true;
+  }
+  return mat;
+}
+
+/**
+ * Merges static child meshes of a single template per material into a lightweight Group
+ * while preserving named Socket_* empty anchors for child attachment.
+ */
+export function buildMergedSubmeshGroup(src: THREE.Object3D): THREE.Group {
+  const batches = mergePlacedObjects([{ object: src, matrix: new THREE.Matrix4() }]);
+  const group = new THREE.Group();
+  group.name = src.name;
+  for (const batch of batches) {
+    const clonedMat = tuneCitadelMaterial(batch.material.clone(), Boolean(batch.geometry.getAttribute("color")));
+    const mesh = new THREE.Mesh(batch.geometry, clonedMat);
+    group.add(mesh);
+  }
+  src.updateMatrixWorld(true);
+  const invRoot = src.matrixWorld.clone().invert();
+  src.traverse((child) => {
+    if (child.name.startsWith("Socket_")) {
+      const anchor = new THREE.Group();
+      anchor.name = child.name;
+      const localMat = new THREE.Matrix4().multiplyMatrices(invRoot, child.matrixWorld);
+      localMat.decompose(anchor.position, anchor.quaternion, anchor.scale);
+      group.add(anchor);
+    }
+  });
+  return group;
 }
 
 /**
@@ -221,10 +273,11 @@ export function cloneSubtreeUnique(src: THREE.Object3D): THREE.Object3D {
   const clone = src.clone(true);
   clone.traverse((child) => {
     if (child instanceof THREE.Mesh && child.material) {
+      const hasCol = Boolean(child.geometry?.getAttribute("color"));
       if (Array.isArray(child.material)) {
-        child.material = child.material.map((m) => m.clone());
+        child.material = child.material.map((m) => tuneCitadelMaterial(m.clone(), hasCol));
       } else {
-        child.material = child.material.clone();
+        child.material = tuneCitadelMaterial(child.material.clone(), hasCol);
       }
     }
   });
