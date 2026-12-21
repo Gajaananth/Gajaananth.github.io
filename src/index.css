@@ -43,6 +43,14 @@ a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
 ul { list-style: none; }
 
+@media (hover: none) and (pointer: coarse) {
+  html,
+  body,
+  #root {
+    touch-action: pan-y;
+  }
+}
+
 .container { width: var(--container); margin: 0 auto; position: relative; }
 .section {
   position: relative;
