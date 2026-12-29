@@ -219,10 +219,16 @@ export default function Achievements() {
   const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
   const { station } = useActiveStation();
   const reducedMotion = useReducedMotion();
-  const activeIdx =
+  const stationAchievementIdx =
     station.chapterId === "achievements"
-      ? Math.min(achievements.length - 1, Math.max(0, station.indexInChapter))
-      : 0;
+      ? achievements.findIndex((achievement) => station.id === `achievement-${achievement.id}`)
+      : -1;
+  const activeIdx =
+    stationAchievementIdx >= 0
+      ? stationAchievementIdx
+      : station.chapterId === "achievements"
+        ? 0
+        : achievements.length - 1;
   const activeAchievement = achievements[activeIdx];
 
   return (
