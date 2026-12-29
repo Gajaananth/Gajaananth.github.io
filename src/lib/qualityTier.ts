@@ -35,6 +35,7 @@ const STORAGE_KEY = "citadel-quality-override";
 const DECLINE_HOLD_MS = 5500;
 const INCLINE_HOLD_MS = 10000;
 const STEP_COOLDOWN_MS = 9000;
+const SCROLL_IDLE_MS = 900;
 
 interface NavigatorPerf extends Navigator {
   deviceMemory?: number;
@@ -92,7 +93,7 @@ function computeSyncInitialTier(webglSupported: boolean): QualityTier {
   const dpr = typeof window.devicePixelRatio === "number" ? window.devicePixelRatio : 1;
 
   if (cores <= 2 && mem <= 2) return "fallback";
-  if (width < 768 || (coarsePointer && width < 900)) return "low";
+  if (width <= 720 || (coarsePointer && width < 900)) return "low";
   if (width < 1180 || coarsePointer || cores <= 4 || mem <= 4 || (dpr > 2 && cores <= 6)) {
     return "medium";
   }
@@ -137,8 +138,44 @@ let probeStarted = false;
 let declineSince = 0;
 let inclineSince = 0;
 let lastStepAt = 0;
+let lastScrollAt = 0;
+let pendingPerformanceUpdate: (() => void) | null = null;
+let performanceUpdateTimer = 0;
 
 const listeners = new Set<() => void>();
+
+function flushPendingPerformanceUpdate() {
+  performanceUpdateTimer = 0;
+  if (!pendingPerformanceUpdate) return;
+
+  const remaining = SCROLL_IDLE_MS - (performance.now() - lastScrollAt);
+  if (remaining > 0) {
+    performanceUpdateTimer = window.setTimeout(flushPendingPerformanceUpdate, remaining);
+    return;
+  }
+
+  const update = pendingPerformanceUpdate;
+  pendingPerformanceUpdate = null;
+  update();
+}
+
+function deferUntilScrollIdle(update: () => void): boolean {
+  const remaining = SCROLL_IDLE_MS - (performance.now() - lastScrollAt);
+  if (!lastScrollAt || remaining <= 0) return false;
+
+  pendingPerformanceUpdate = update;
+  if (performanceUpdateTimer) window.clearTimeout(performanceUpdateTimer);
+  performanceUpdateTimer = window.setTimeout(flushPendingPerformanceUpdate, remaining);
+  return true;
+}
+
+export function noteScrollActivity() {
+  lastScrollAt = performance.now();
+  if (pendingPerformanceUpdate) {
+    if (performanceUpdateTimer) window.clearTimeout(performanceUpdateTimer);
+    performanceUpdateTimer = window.setTimeout(flushPendingPerformanceUpdate, SCROLL_IDLE_MS);
+  }
+}
 
 function emit() {
   store = {
@@ -165,8 +202,11 @@ function startStartupProbes() {
       .getBattery()
       .then((bat) => {
         if (!bat.charging && bat.level <= 0.15) {
-          store = { ...store, autoTier: "fallback", ceilingTier: "fallback" };
-          emit();
+          const applyBatteryTier = () => {
+            store = { ...store, autoTier: "fallback", ceilingTier: "fallback" };
+            emit();
+          };
+          if (!deferUntilScrollIdle(applyBatteryTier)) applyBatteryTier();
         }
       })
       .catch(() => {
@@ -192,24 +232,27 @@ function startStartupProbes() {
       let detected: QualityTier = store.autoTier;
       if (isSwiftShader) {
         // Keep viewport heuristic for headless/software QA so desktop HIGH & mobile LOW stay testable
-        detected = width < 768 || coarse ? "low" : store.autoTier;
+        detected = width <= 720 || coarse ? "low" : store.autoTier;
       } else if (res.tier === 0) {
         detected = mem <= 2 || cores <= 2 ? "fallback" : "low";
       } else if (res.tier === 1) {
-        detected = width < 768 || coarse ? "low" : "medium";
+        detected = width <= 720 || coarse ? "low" : "medium";
       } else if (res.tier === 2) {
-        detected = width < 768 || coarse ? "low" : cores <= 4 || width < 1080 ? "medium" : "high";
+        detected = width <= 720 || coarse ? "low" : cores <= 4 || width < 1080 ? "medium" : "high";
       } else if (res.tier >= 3) {
-        detected = width < 768 || coarse ? "low" : width < 1024 ? "medium" : "high";
+        detected = width <= 720 || coarse ? "low" : width < 1024 ? "medium" : "high";
       }
 
-      store = {
-        ...store,
-        autoTier: detected,
-        ceilingTier: detected,
-        gpuLabel: gpuName || `tier-${res.tier}`,
+      const applyDetectedTier = () => {
+        store = {
+          ...store,
+          autoTier: detected,
+          ceilingTier: detected,
+          gpuLabel: gpuName || `tier-${res.tier}`,
+        };
+        emit();
       };
-      emit();
+      if (!deferUntilScrollIdle(applyDetectedTier)) applyDetectedTier();
     })
     .catch(() => {
       // Fail safely on sync heuristic
@@ -247,6 +290,7 @@ export function reportPerformanceDecline() {
     return;
   }
   if (now - declineSince < DECLINE_HOLD_MS || now - lastStepAt < STEP_COOLDOWN_MS) return;
+  if (deferUntilScrollIdle(reportPerformanceDecline)) return;
 
   declineSince = now;
   lastStepAt = now;
@@ -279,6 +323,7 @@ export function reportPerformanceIncline() {
     return;
   }
   if (now - inclineSince < INCLINE_HOLD_MS || now - lastStepAt < STEP_COOLDOWN_MS) return;
+  if (deferUntilScrollIdle(reportPerformanceIncline)) return;
 
   inclineSince = now;
   lastStepAt = now;
@@ -356,13 +401,13 @@ export function getTierSpec(tier: QualityTier, dprScale = 1): TierSpec {
     };
   }
   if (tier === "low") {
-    const cap = Math.max(1, Math.round(1.25 * dprScale * 100) / 100);
+    const cap = 0.75;
     return {
       tier,
       heroLod: "low",
       chapterLod: "low",
       dprCap: cap,
-      effectiveDpr: [1, cap],
+      effectiveDpr: [0.75, 0.75],
       postprocessing: "none",
       reducedInstances: true,
       reducedEffects: true,

@@ -19,6 +19,7 @@ const BEAM_VERTEX_SHADER = /* glsl */ `
 const BEAM_FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
   uniform float uIntensity;
+  uniform vec3 uAccent;
   varying vec2 vUv;
   varying vec3 vViewNormal;
   varying vec3 vViewDir;
@@ -30,8 +31,8 @@ const BEAM_FRAGMENT_SHADER = /* glsl */ `
     float edgeFade = pow(ndotv, 2.2);
     float flicker = 0.88 + 0.08 * sin(uTime * 1.6) + 0.04 * sin(uTime * 4.7 + vUv.y * 5.0);
 
-    vec3 innerCol = vec3(0.45, 0.80, 1.0);
-    vec3 outerCol = vec3(0.09, 0.48, 1.0);
+    vec3 innerCol = mix(vec3(0.82, 0.78, 1.0), uAccent, 0.35);
+    vec3 outerCol = uAccent * 0.72;
     vec3 col = mix(outerCol, innerCol, pow(ndotv, 1.2) * (1.0 - vUv.y * 0.45));
 
     float alpha = bottomFade * topFade * edgeFade * flicker * uIntensity;
@@ -45,21 +46,24 @@ interface SignalTowerBeamProps {
   bottomRadius?: number;
   topRadius?: number;
   intensity?: number;
+  accentColor?: string;
   reducedMotion?: boolean;
 }
 
 export function SignalTowerBeam({
-  position = [0, 38, -165],
+  position = [0, 38, -180],
   height = 72,
   bottomRadius = 0.72,
   topRadius = 0.18,
   intensity = 0.48,
+  accentColor = "#b5a0ff",
   reducedMotion = false,
 }: SignalTowerBeamProps) {
   const matRef = useRef<THREE.ShaderMaterial>(null);
   const [uniforms] = useState(() => ({
     uTime: { value: 0 },
     uIntensity: { value: intensity },
+    uAccent: { value: new THREE.Color(accentColor) },
   }));
 
   useFrame((state) => {
@@ -72,6 +76,7 @@ export function SignalTowerBeam({
       intensity,
       0.08,
     );
+    matRef.current.uniforms.uAccent.value.set(accentColor);
   });
 
   return (

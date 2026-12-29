@@ -4,6 +4,7 @@ import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { experience } from "../../../data/experience";
 import { SOCIALS } from "../../../data/socials";
+import { CHAPTER_PALETTE } from "../../../data/chapterPalette";
 import {
   cloneSubtreeUnique,
   disposeObject3D,
@@ -16,15 +17,24 @@ interface PylonUnitProps {
   index: number;
   template: THREE.Object3D;
   active: boolean;
+  reducedMotion: boolean;
+  chapterVisible: boolean;
 }
 
-function InscriptionPylonUnit({ index, template, active }: PylonUnitProps) {
-  const z = -137 - index * 5.2;
+function InscriptionPylonUnit({
+  index,
+  template,
+  active,
+  reducedMotion,
+  chapterVisible,
+}: PylonUnitProps) {
+  const z = -152 - index * 5.2;
   const side = index % 2 === 0 ? -1 : 1;
   const glowMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const pylonGroupRef = useRef<THREE.Group>(null);
 
   const pylonScene = useMemo(() => {
-    const clone = cloneSubtreeUnique(template);
+    const clone = cloneSubtreeUnique(template, CHAPTER_PALETTE.bridgeTower.accent);
     glowMatRef.current = null;
     clone.traverse((ch) => {
       if (ch instanceof THREE.Mesh && ch.material instanceof THREE.MeshStandardMaterial) {
@@ -42,23 +52,31 @@ function InscriptionPylonUnit({ index, template, active }: PylonUnitProps) {
     };
   }, [pylonScene]);
 
-  useFrame(() => {
+  useFrame((state) => {
+    const onScreen = chapterVisible && Math.abs(state.camera.position.z - z) < 14;
+    if (!onScreen) return;
+
+    const pulse = active && !reducedMotion
+      ? 1 + Math.sin(state.clock.getElapsedTime() * ((Math.PI * 2) / 6)) * 0.045
+      : 1;
     if (glowMatRef.current) {
-      glowMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(
-        glowMatRef.current.emissiveIntensity,
-        active ? 3.2 : 0.85,
-        0.1,
-      );
+      const targetIntensity = active ? 3.2 : 0.85;
+      glowMatRef.current.emissiveIntensity = reducedMotion
+        ? targetIntensity
+        : THREE.MathUtils.lerp(glowMatRef.current.emissiveIntensity, targetIntensity * pulse, 0.1);
+    }
+    if (pylonGroupRef.current) {
+      pylonGroupRef.current.scale.setScalar(pulse);
     }
   });
 
   return (
-    <group position={[side * 2.1, -0.3, z]}>
+    <group ref={pylonGroupRef} position={[side * 2.1, -0.3, z]}>
       <primitive object={pylonScene} />
       {active && (
         <pointLight
           position={[0, 1.9, 1.1]}
-          color="#5ec0ff"
+          color={CHAPTER_PALETTE.bridgeTower.accent}
           intensity={5.0}
           distance={8.5}
           decay={2}
@@ -102,7 +120,8 @@ export default function ChapterBridgeTower({
     const beacon = s.getObjectByName("Asset_BeaconPylon");
     const towerSrc = s.getObjectByName("Asset_SignalTower");
 
-    const clonedTower = towerSrc ? cloneSubtreeUnique(towerSrc) : new THREE.Group();
+    const accent = CHAPTER_PALETTE.bridgeTower.accent;
+    const clonedTower = towerSrc ? cloneSubtreeUnique(towerSrc, accent) : new THREE.Group();
     ring1Ref.current = clonedTower.getObjectByName("Tower_Ring_1") ?? null;
     ring2Ref.current = clonedTower.getObjectByName("Tower_Ring_2") ?? null;
     ring3Ref.current = clonedTower.getObjectByName("Tower_Ring_3") ?? null;
@@ -114,7 +133,7 @@ export default function ChapterBridgeTower({
     if (span) {
       const count = Math.max(3, experience.length + 1);
       for (let i = 0; i < count; i++) {
-        dummy.position.set(0, 0, -137.5 - i * 5.8);
+        dummy.position.set(0, 0, -152.5 - i * 5.8);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
@@ -123,7 +142,7 @@ export default function ChapterBridgeTower({
     }
 
     if (chasm) {
-      const steps = compactInstances ? [-138, -146, -154] : [-136, -141, -146, -151, -156];
+      const steps = compactInstances ? [-153, -161, -169] : [-151, -156, -161, -166, -171];
       steps.forEach((z, idx) => {
         dummy.position.set(-7.2, -1.6 - (idx % 2) * 0.8, z);
         dummy.rotation.set(0, idx * 0.8, 0);
@@ -143,7 +162,7 @@ export default function ChapterBridgeTower({
     for (let i = 0; i < totalSky; i++) {
       const tpl = skyTemplates[i % 3];
       if (!tpl) continue;
-      dummy.position.set((i - (totalSky - 1) * 0.5) * 10.5, -10.2, -182 - ((i * 7) % 18));
+      dummy.position.set((i - (totalSky - 1) * 0.5) * 10.5, -10.2, -197 - ((i * 7) % 18));
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1.1, 1 + (i % 3) * 0.32, 1.1);
       dummy.updateMatrix();
@@ -153,7 +172,7 @@ export default function ChapterBridgeTower({
     if (beacon) {
       SOCIALS.forEach((_, i) => {
         const ang = ((i + 0.5) / SOCIALS.length) * Math.PI - Math.PI * 0.5;
-        dummy.position.set(Math.sin(ang) * 5.8, -0.45, -162 + Math.cos(ang) * 2.4);
+        dummy.position.set(Math.sin(ang) * 5.8, -0.45, -177 + Math.cos(ang) * 2.4);
         dummy.rotation.set(0, -ang, 0);
         dummy.scale.set(0.72, 0.72, 0.72);
         dummy.updateMatrix();
@@ -162,7 +181,7 @@ export default function ChapterBridgeTower({
     }
 
     return {
-      mergedStaticBatches: mergePlacedObjects(placements),
+      mergedStaticBatches: mergePlacedObjects(placements, accent),
       pylonTpl: pylon,
       towerScene: clonedTower,
     };
@@ -177,23 +196,25 @@ export default function ChapterBridgeTower({
 
   const sentinelRef = useRef<THREE.Group>(null);
 
-  useFrame((state, delta) => {
+  useFrame((state) => {
     if (groupRef.current) {
-      groupRef.current.visible = activeChapterIdx >= 4;
+      groupRef.current.visible = activeChapterIdx >= 5;
     }
-    if (reducedMotion || activeChapterIdx < 4) return;
-    const dt = Math.min(delta, 0.05);
+    if (reducedMotion || activeChapterIdx < 6) return;
     const t = state.clock.getElapsedTime();
-    if (ring1Ref.current) ring1Ref.current.rotation.y += dt * 0.35;
-    if (ring2Ref.current) ring2Ref.current.rotation.y -= dt * 0.48;
-    if (ring3Ref.current) ring3Ref.current.rotation.y += dt * 0.62;
-    if (sentinelRef.current) {
+    const bridgeVisible = Math.abs(state.camera.position.z + 158.5) < 26;
+    const towerVisible = Math.abs(state.camera.position.z + 180) < 30;
+    if (towerVisible && ring1Ref.current) ring1Ref.current.rotation.y = t * ((Math.PI * 2) / 6);
+    if (towerVisible && ring2Ref.current) ring2Ref.current.rotation.y = -t * ((Math.PI * 2) / 7);
+    if (towerVisible && ring3Ref.current) ring3Ref.current.rotation.y = t * ((Math.PI * 2) / 8);
+    if (bridgeVisible && sentinelRef.current) {
+      const cycle = t * ((Math.PI * 2) / 6);
       sentinelRef.current.position.set(
-        Math.sin(t * 0.55) * 2.3,
-        1.75 + Math.sin(t * 1.4) * 0.22,
-        -143.5 + Math.cos(t * 0.42) * 3.4,
+        Math.sin(cycle) * 2.6,
+        1.75 + Math.sin(cycle * 2) * 0.3,
+        -158.5 + Math.cos(cycle) * 3.8,
       );
-      sentinelRef.current.rotation.y = Math.atan2(Math.cos(t * 0.55), -Math.sin(t * 0.42));
+      sentinelRef.current.rotation.y = Math.atan2(Math.cos(cycle), -Math.sin(cycle));
     }
   });
 
@@ -208,26 +229,26 @@ export default function ChapterBridgeTower({
 
       {/* Hidden Bridge Glyph */}
       <HiddenGlyphMesh
-        position={[0, 2.8, -142.5]}
+        position={[0, 2.8, -157.5]}
         reducedMotion={reducedMotion}
       />
 
       {/* Sentinel Drone patrolling across Long Bridge truss */}
       <group
         ref={sentinelRef}
-        position={[1.8, 1.75, -143.5]}
+        position={[1.8, 1.75, -158.5]}
       >
         <mesh>
           <boxGeometry args={[0.38, 0.11, 0.46]} />
-          <meshStandardMaterial color="#121e34" metalness={0.82} roughness={0.26} />
+          <meshStandardMaterial color="#24334d" metalness={0.32} roughness={0.52} />
         </mesh>
         <mesh position={[0, 0.07, 0]}>
           <boxGeometry args={[0.58, 0.03, 0.16]} />
-          <meshStandardMaterial color="#cbd8eb" metalness={0.9} roughness={0.28} />
+          <meshStandardMaterial color="#dce8f8" metalness={0.62} roughness={0.38} />
         </mesh>
         <mesh position={[0, -0.05, 0.18]}>
           <sphereGeometry args={[0.055, 8, 8]} />
-          <meshBasicMaterial color="#5ec8ff" />
+          <meshBasicMaterial color={CHAPTER_PALETTE.bridgeTower.accent} />
         </mesh>
       </group>
 
@@ -239,15 +260,17 @@ export default function ChapterBridgeTower({
             index={i}
             template={pylonTpl}
             active={activeStationId === `span-${exp.id}`}
+            reducedMotion={reducedMotion}
+            chapterVisible={activeChapterIdx >= 6}
           />
         ))}
 
       {/* Signal Tower Spire + Rotating Rings */}
-      <group position={[0, -0.5, -165]} scale={0.68}>
+      <group position={[0, -0.5, -180]} scale={[0.68, 0.918, 0.68]}>
         <primitive object={towerScene} />
         <pointLight
           position={[0, 12, 3.5]}
-          color="#5cc2ff"
+          color={CHAPTER_PALETTE.bridgeTower.accent}
           intensity={towerActive ? 7.8 : 4.0}
           distance={28}
           decay={2}

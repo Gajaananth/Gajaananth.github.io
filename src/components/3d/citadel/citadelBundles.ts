@@ -24,7 +24,7 @@ export const CITADEL_BUNDLES: BundleMeta[] = [
   { id: "foundry", minChapter: 2, maxChapter: 2 },
   { id: "garden", minChapter: 3, maxChapter: 3 },
   { id: "annex", minChapter: 4, maxChapter: 4 },
-  { id: "bridge-tower", minChapter: 5, maxChapter: 6 },
+  { id: "bridge-tower", minChapter: 6, maxChapter: 7 },
 ];
 
 export function getBundleUrl(id: BundleId, lod: "high" | "low"): string {
@@ -157,6 +157,7 @@ export interface MergedMeshBatch {
  */
 export function mergePlacedObjects(
   placements: { object: THREE.Object3D; matrix: THREE.Matrix4 }[],
+  accent?: string,
 ): MergedMeshBatch[] {
   const buckets = new Map<
     string,
@@ -193,7 +194,7 @@ export function mergePlacedObjects(
     const merged = mergeGeometries(prepped, false);
     prepped.forEach((g) => g.dispose());
     if (merged) {
-      const mat = tuneCitadelMaterial(entry.material, entry.hasColor);
+      const mat = tuneCitadelMaterial(entry.material, entry.hasColor, accent);
       out.push({ geometry: merged, material: mat });
     }
   }
@@ -203,21 +204,35 @@ export function mergePlacedObjects(
 export function tuneCitadelMaterial<T extends THREE.Material>(
   mat: T,
   hasColorAttr: boolean,
+  accent?: string,
 ): T {
   if (mat instanceof THREE.MeshStandardMaterial) {
     mat.vertexColors = hasColorAttr;
     if (mat.name.includes("BrushedSilver")) {
-      mat.envMapIntensity = 1.75;
-      mat.roughness = Math.min(mat.roughness, 0.3);
+      mat.envMapIntensity = 1.35;
+      mat.metalness = Math.min(mat.metalness, 0.62);
+      mat.roughness = Math.max(mat.roughness, 0.36);
       mat.color.setHex(0xdbe7f8);
-    } else if (mat.name.includes("Obsidian") || mat.name.includes("Slate")) {
-      mat.envMapIntensity = 1.38;
-      mat.roughness = Math.max(0.24, Math.min(mat.roughness, 0.36));
+    } else if (mat.name.includes("Obsidian")) {
+      mat.color.set("#1b2940");
+      mat.metalness = Math.min(mat.metalness, 0.34);
+      mat.envMapIntensity = 1.05;
+      mat.roughness = Math.max(mat.roughness, 0.44);
+    } else if (mat.name.includes("Slate")) {
+      mat.color.set("#2b3b57");
+      mat.metalness = Math.min(mat.metalness, 0.32);
+      mat.envMapIntensity = 1.05;
+      mat.roughness = Math.max(mat.roughness, 0.44);
     } else if (mat.name.includes("Recess")) {
-      mat.envMapIntensity = 1.15;
-    } else if (mat.name.includes("ElectricBlue")) {
-      mat.color.set("#4ca8ff");
-      mat.emissive.set("#369aff");
+      mat.color.set("#17243a");
+      mat.metalness = Math.min(mat.metalness, 0.18);
+      mat.envMapIntensity = 0.8;
+      mat.roughness = Math.max(mat.roughness, 0.58);
+    }
+    if (mat.name.includes("ElectricBlue") || mat.name.includes("CoreHeartGlow")) {
+      const tint = accent ?? "#4ca8ff";
+      mat.color.set(tint);
+      mat.emissive.set(tint);
     }
     mat.needsUpdate = true;
   }
@@ -228,12 +243,16 @@ export function tuneCitadelMaterial<T extends THREE.Material>(
  * Merges static child meshes of a single template per material into a lightweight Group
  * while preserving named Socket_* empty anchors for child attachment.
  */
-export function buildMergedSubmeshGroup(src: THREE.Object3D): THREE.Group {
-  const batches = mergePlacedObjects([{ object: src, matrix: new THREE.Matrix4() }]);
+export function buildMergedSubmeshGroup(src: THREE.Object3D, accent?: string): THREE.Group {
+  const batches = mergePlacedObjects([{ object: src, matrix: new THREE.Matrix4() }], accent);
   const group = new THREE.Group();
   group.name = src.name;
   for (const batch of batches) {
-    const clonedMat = tuneCitadelMaterial(batch.material.clone(), Boolean(batch.geometry.getAttribute("color")));
+    const clonedMat = tuneCitadelMaterial(
+      batch.material.clone(),
+      Boolean(batch.geometry.getAttribute("color")),
+      accent,
+    );
     const mesh = new THREE.Mesh(batch.geometry, clonedMat);
     group.add(mesh);
   }
@@ -255,8 +274,8 @@ export function buildMergedSubmeshGroup(src: THREE.Object3D): THREE.Group {
  * Merges all child meshes of one reusable asset per material so instancing an asset
  * takes only 1 instanced draw call per material instead of 1 per sub-mesh.
  */
-export function extractAssetPrimitives(rootNode: THREE.Object3D): MeshPrimitive[] {
-  const batches = mergePlacedObjects([{ object: rootNode, matrix: new THREE.Matrix4() }]);
+export function extractAssetPrimitives(rootNode: THREE.Object3D, accent?: string): MeshPrimitive[] {
+  const batches = mergePlacedObjects([{ object: rootNode, matrix: new THREE.Matrix4() }], accent);
   return batches.map((b) => ({
     geometry: b.geometry,
     material: b.material,
@@ -269,15 +288,15 @@ export function extractAssetPrimitives(rootNode: THREE.Object3D): MeshPrimitive[
 /**
  * Clones a GLB subtree with cloned materials so emissive/color highlights remain per-instance.
  */
-export function cloneSubtreeUnique(src: THREE.Object3D): THREE.Object3D {
+export function cloneSubtreeUnique(src: THREE.Object3D, accent?: string): THREE.Object3D {
   const clone = src.clone(true);
   clone.traverse((child) => {
     if (child instanceof THREE.Mesh && child.material) {
       const hasCol = Boolean(child.geometry?.getAttribute("color"));
       if (Array.isArray(child.material)) {
-        child.material = child.material.map((m) => tuneCitadelMaterial(m.clone(), hasCol));
+        child.material = child.material.map((m) => tuneCitadelMaterial(m.clone(), hasCol, accent));
       } else {
-        child.material = tuneCitadelMaterial(child.material.clone(), hasCol);
+        child.material = tuneCitadelMaterial(child.material.clone(), hasCol, accent);
       }
     }
   });

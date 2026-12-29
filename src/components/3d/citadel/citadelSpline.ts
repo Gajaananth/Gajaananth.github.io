@@ -76,8 +76,17 @@ export function computeStationKnots(): StationKnot[] {
     const rect = el.getBoundingClientRect();
     const topAbs = Math.max(0, rect.top + window.scrollY);
     const height = Math.max(window.innerHeight * 0.5, rect.height);
+    const stickyStage = el.classList.contains("station-track-camera-fit")
+      ? el.querySelector<HTMLElement>(".station-sticky-stage")
+      : null;
+    const scrollableHeight = stickyStage
+      ? Math.max(window.innerHeight * 0.5, height - stickyStage.offsetHeight)
+      : Math.max(window.innerHeight * 0.5, height - window.innerHeight * 0.35);
     const startNorm = Math.max(0, Math.min(1, topAbs / docHeight));
-    const endNorm = Math.max(startNorm + 0.005, Math.min(1, (topAbs + height - window.innerHeight * 0.35) / docHeight));
+    const endNorm = Math.max(
+      startNorm + 0.005,
+      Math.min(1, (topAbs + scrollableHeight) / docHeight),
+    );
     sectionBounds.set(st.sectionId, { startNorm, endNorm, count: 1 });
   });
 
@@ -85,7 +94,12 @@ export function computeStationKnots(): StationKnot[] {
   CITADEL_STATIONS.forEach((st, idx) => {
     const bounds = sectionBounds.get(st.sectionId)!;
     const slice = (bounds.endNorm - bounds.startNorm) / Math.max(1, st.totalInChapter);
-    const startNorm = idx === 0 ? 0 : bounds.startNorm + st.indexInChapter * slice;
+    const finalStationLeadIn =
+      idx === CITADEL_STATIONS.length - 1 ? (window.innerHeight * 0.4) / docHeight : 0;
+    const startNorm =
+      idx === 0
+        ? 0
+        : Math.max(0, bounds.startNorm + st.indexInChapter * slice - finalStationLeadIn);
     const endNorm =
       idx === CITADEL_STATIONS.length - 1
         ? 1
@@ -111,7 +125,8 @@ export function resolveStationProgress(
       const u = Math.max(0, Math.min(1, (scrollNorm - k.startNorm) / span));
       const prevT = i === 0 ? k.splineT : (knots[i - 1].splineT + k.splineT) * 0.5;
       const nextT = i === knots.length - 1 ? k.splineT : (k.splineT + knots[i + 1].splineT) * 0.5;
-      const eased = dwellCurve(u);
+      const stationProgress = i === knots.length - 1 ? Math.min(1, u / 0.2) : u;
+      const eased = dwellCurve(stationProgress);
       const splineT = THREE.MathUtils.lerp(prevT, nextT, eased);
       return { splineT, activeIndex: i };
     }

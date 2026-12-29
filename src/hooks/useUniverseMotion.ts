@@ -6,7 +6,16 @@ import type { ChapterId } from "../data/stations";
 
 gsap.registerPlugin(ScrollTrigger);
 
-const SECTION_IDS: ChapterId[] = ["hero", "about", "projects", "skills", "badges", "experience", "contact"];
+const SECTION_IDS: ChapterId[] = [
+  "hero",
+  "about",
+  "projects",
+  "skills",
+  "badges",
+  "achievements",
+  "experience",
+  "contact",
+];
 
 export function useUniverseMotion(ready: boolean, reducedMotion: boolean) {
   useEffect(() => {

@@ -88,17 +88,17 @@ export function AnnexGreyboxFallback() {
 export function BridgeTowerGreyboxFallback() {
   return (
     <group>
-      <mesh position={[0, -0.65, -144]}>
+      <mesh position={[0, -0.65, -159]}>
         <boxGeometry args={[4.4, 0.35, 22]} />
         <meshStandardMaterial color="#0f182c" />
       </mesh>
       {experience.map((e, i) => (
-        <mesh key={e.id} position={[(i % 2 === 0 ? -1 : 1) * 2.1, 1.35, -137 - i * 5.2]}>
+        <mesh key={e.id} position={[(i % 2 === 0 ? -1 : 1) * 2.1, 1.35, -152 - i * 5.2]}>
           <boxGeometry args={[0.48, 2.8, 0.48]} />
           <meshStandardMaterial color="#b4c4dc" />
         </mesh>
       ))}
-      <mesh position={[0, 6.5, -165]}>
+      <mesh position={[0, 6.5, -180]}>
         <cylinderGeometry args={[0.48, 1.85, 15, 10]} />
         <meshStandardMaterial color="#16233d" />
       </mesh>

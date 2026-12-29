@@ -9,6 +9,7 @@ const CHAPTER_STILL_MAP: Record<ChapterId, string> = {
   projects: "foundry",
   skills: "garden",
   badges: "annex",
+  achievements: "annex",
   experience: "bridge",
   contact: "tower",
 };

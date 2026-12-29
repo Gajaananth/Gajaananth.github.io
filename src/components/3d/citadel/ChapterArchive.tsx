@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { CHAPTER_PALETTE } from "../../../data/chapterPalette";
 import {
   cloneSubtreeUnique,
   disposeObject3D,
@@ -98,6 +99,7 @@ function RelicMonolithInstance({
   const [hovered, setHovered] = useState(false);
   const sweepTimerRef = useRef<number>(-0.2);
   const prevActiveRef = useRef<boolean>(false);
+  const monolithRef = useRef<THREE.Group>(null);
 
   const shaderMat = useMemo(
     () => createRelicMaterial(imageAspect, planeAspect),
@@ -105,7 +107,7 @@ function RelicMonolithInstance({
   );
 
   const clonedMonolith = useMemo(() => {
-    const clone = cloneSubtreeUnique(rootObject);
+    const clone = cloneSubtreeUnique(rootObject, CHAPTER_PALETTE.archive.accent);
     const displayObj = clone.getObjectByName(displayMeshName);
     if (displayObj instanceof THREE.Mesh) {
       displayObj.material = shaderMat;
@@ -150,19 +152,33 @@ function RelicMonolithInstance({
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    shaderMat.uniforms.uTime.value = state.clock.getElapsedTime();
-    const targetGlow = active ? 1.0 : hovered ? 0.85 : 0.25;
-    shaderMat.uniforms.uGlow.value = THREE.MathUtils.lerp(
-      shaderMat.uniforms.uGlow.value,
-      targetGlow,
-      0.1,
-    );
+    const engaged = active || hovered;
+    const onScreen =
+      engaged &&
+      state.camera.position.z > -30.2 &&
+      state.camera.position.z < -2;
+    if (!onScreen) return;
 
-    if (!reducedMotion) {
-      if (sweepTimerRef.current <= 1.25) {
-        sweepTimerRef.current += dt * 1.15;
-      }
+    if (!reducedMotion) shaderMat.uniforms.uTime.value = state.clock.getElapsedTime();
+    const targetGlow = active ? 1.0 : 0.85;
+    shaderMat.uniforms.uGlow.value = reducedMotion
+      ? targetGlow
+      : THREE.MathUtils.lerp(shaderMat.uniforms.uGlow.value, targetGlow, 0.1);
+
+    if (reducedMotion) {
+      monolithRef.current?.scale.setScalar(active ? 1.025 : 1);
+      return;
+    }
+
+    if (sweepTimerRef.current > 1.25) {
+      sweepTimerRef.current = -0.1;
+    } else {
+      sweepTimerRef.current += dt * 0.225;
       shaderMat.uniforms.uSweep.value = sweepTimerRef.current;
+    }
+    if (monolithRef.current) {
+      const targetScale = active ? 1.025 : 1;
+      monolithRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.08);
     }
   });
 
@@ -172,6 +188,7 @@ function RelicMonolithInstance({
 
   return (
     <group
+      ref={monolithRef}
       position={position}
       rotation={rotation}
       onPointerOver={() => {
@@ -261,7 +278,7 @@ export default function ChapterArchive({
     }
 
     return {
-      mergedHallBatches: mergePlacedObjects(placements),
+      mergedHallBatches: mergePlacedObjects(placements, CHAPTER_PALETTE.archive.accent),
       portraitMono: rp,
       landscapeMono: rl,
     };
@@ -284,7 +301,7 @@ export default function ChapterArchive({
       {/* Enclosed Obsidian Hall Floor */}
       <mesh position={[0, -0.85, -18.5]}>
         <boxGeometry args={[9.2, 0.3, 25]} />
-        <meshStandardMaterial color="#070c18" metalness={0.75} roughness={0.38} />
+        <meshStandardMaterial color="#1b2940" metalness={0.3} roughness={0.56} />
       </mesh>
 
       {/* Merged Static Hall Walls, Ceilings & Columns (<= 4 draw calls total) */}
@@ -300,7 +317,7 @@ export default function ChapterArchive({
         <mesh key={idx} position={[s.x, 3.1, s.z]}>
           <coneGeometry args={[2.1, 4.4, 14, 1, true]} />
           <meshBasicMaterial
-            color="#4ea8ff"
+            color={CHAPTER_PALETTE.archive.accent}
             transparent
             opacity={s.active ? 0.14 : 0.05}
             blending={THREE.AdditiveBlending}

@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { projects } from "../../../data/projects";
 import { skillCategories } from "../../../data/skills";
 import { badges } from "../../../data/badges";
+import { achievements } from "../../../data/achievements";
 import { experience } from "../../../data/experience";
 import { SOCIALS } from "../../../data/socials";
 import { CITADEL_STATIONS, getProjectMachine } from "../../../data/stations";
@@ -18,7 +19,7 @@ interface GreyboxProps {
   reducedMotion?: boolean;
 }
 
-const CHAPTER_GATES = [-6.5, -30.5, -86.5, -108.5, -133.5, -154.5];
+const CHAPTER_GATES = [-6.5, -30.5, -86.5, -108.5, -127.5, -141.5, -166.5];
 
 /**
  * Minimal architectural doorway gate silhouette separating Citadel chapters.
@@ -379,7 +380,7 @@ export default function CitadelGreyboxScene({
       Array.from({ length: 18 }, (_, i) => {
         const x = (i - 8.5) * 9.5;
         const h = 16 + ((i * 19) % 30);
-        const z = -178 - ((i * 7) % 18);
+        const z = -193 - ((i * 7) % 18);
         return { x, y: h * 0.5 - 12, z, w: 3.6 + (i % 3) * 1.6, h, d: 3.6 };
       }),
     [],
@@ -643,8 +644,38 @@ export default function CitadelGreyboxScene({
         );
       })}
 
-      {/* 5. THE LONG BRIDGE OVER CHASM (Z: -134 to -154) */}
-      <group position={[0, 0, -144]}>
+      {achievements.map((achievement, i) => {
+        const z = -134 - i * 4.5;
+        const isActive = activeStationId === `achievement-${achievement.id}`;
+        const accent = isActive ? "#65bcff" : "#27466b";
+        return (
+          <group key={achievement.id} position={[0, 0.1, z]}>
+            <mesh>
+              <cylinderGeometry args={[0.95, 1.08, 0.2, 20]} />
+              <meshStandardMaterial color="#142039" metalness={0.75} roughness={0.3} />
+            </mesh>
+            <mesh position={[0, 0.75, 0]}>
+              {i === 0 ? (
+                <cylinderGeometry args={[0.38, 0.18, 0.62, 12, 1, true]} />
+              ) : i === 1 ? (
+                <icosahedronGeometry args={[0.46, 1]} />
+              ) : (
+                <torusGeometry args={[0.45, 0.08, 8, 24]} />
+              )}
+              <meshStandardMaterial
+                color={accent}
+                emissive={accent}
+                emissiveIntensity={isActive ? 1.6 : 0.18}
+                transparent={i === 2}
+                opacity={i === 2 ? 0.5 : 1}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* 5. THE LONG BRIDGE OVER CHASM, shifted beyond Achievements */}
+      <group position={[0, 0, -159]}>
         <mesh position={[0, -0.65, 0]}>
           <boxGeometry args={[4.4, 0.35, 22]} />
           <meshStandardMaterial color="#0f182c" metalness={0.78} roughness={0.35} />
@@ -671,7 +702,7 @@ export default function CitadelGreyboxScene({
         ))}
       </group>
       {experience.map((exp, i) => {
-        const z = -137 - i * 5.2;
+        const z = -152 - i * 5.2;
         const side = i % 2 === 0 ? -1 : 1;
         const isActive = activeStationId === `span-${exp.id}`;
         return (
@@ -682,8 +713,8 @@ export default function CitadelGreyboxScene({
         );
       })}
 
-      {/* 6. THE SIGNAL TOWER (Z: -165) + Rings + Persistent Beam + SOCIALS.length Beacons */}
-      <group position={[0, 0, -160]}>
+      {/* 6. THE SIGNAL TOWER (Z: -180) + Rings + Persistent Beam + SOCIALS.length Beacons */}
+      <group position={[0, 0, -175]}>
         <mesh position={[0, -0.7, 0]}>
           <cylinderGeometry args={[7.8, 8.8, 0.6, 24]} />
           <meshStandardMaterial color="#0d1527" metalness={0.82} roughness={0.34} />

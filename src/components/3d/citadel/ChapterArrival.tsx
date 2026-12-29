@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { CHAPTER_PALETTE } from "../../../data/chapterPalette";
 import { cloneSubtreeUnique, disposeObject3D, getBundleUrl } from "./citadelBundles";
 
 interface ChapterArrivalProps {
@@ -70,9 +71,10 @@ export default function ChapterArrival({
     const platSrc = gltf.scene.getObjectByName("Asset_ArrivalPlatform");
     const gateSrc = gltf.scene.getObjectByName("Asset_ChapterGate");
 
-    const core = coreSrc ? cloneSubtreeUnique(coreSrc) : new THREE.Group();
-    const plat = platSrc ? cloneSubtreeUnique(platSrc) : new THREE.Group();
-    const gate = gateSrc ? cloneSubtreeUnique(gateSrc) : new THREE.Group();
+    const accent = CHAPTER_PALETTE.arrival.accent;
+    const core = coreSrc ? cloneSubtreeUnique(coreSrc, accent) : new THREE.Group();
+    const plat = platSrc ? cloneSubtreeUnique(platSrc, accent) : new THREE.Group();
+    const gate = gateSrc ? cloneSubtreeUnique(gateSrc, accent) : new THREE.Group();
 
     ringInnerRef.current = core.getObjectByName("Core_Ring_Inner") ?? null;
     ringMidRef.current = core.getObjectByName("Core_Ring_Mid") ?? null;
@@ -83,8 +85,8 @@ export default function ChapterArrival({
     if (heartGlowRef.current) {
       heartGlowRef.current.traverse((ch) => {
         if (ch instanceof THREE.Mesh && ch.material instanceof THREE.MeshStandardMaterial) {
-          ch.material.color.set("#b8f2ff");
-          ch.material.emissive.set("#5cd2ff");
+          ch.material.color.set("#c8f7ff");
+          ch.material.emissive.set(CHAPTER_PALETTE.arrival.accent);
           ch.material.emissiveIntensity = 7.5;
           heartMatRef.current = ch.material;
         }
@@ -110,21 +112,23 @@ export default function ChapterArrival({
       arrivalRootRef.current.visible = inChapterWindow;
     }
     const camZ = state.camera.position.z;
+    const coreVisible = activeChapterIdx === 0 && camZ > -6.0;
     if (coreOnlyRef.current) {
-      coreOnlyRef.current.visible = activeChapterIdx === 0 && camZ > -6.0;
+      coreOnlyRef.current.visible = coreVisible;
     }
 
-    if (!inChapterWindow || reducedMotion) return;
+    if (!coreVisible || reducedMotion) return;
     const dt = Math.min(delta, 0.05);
     const t = state.clock.getElapsedTime();
+    const cycle = (Math.PI * 2 * t) / 6;
 
-    if (ringInnerRef.current) ringInnerRef.current.rotation.z += dt * 0.28;
-    if (ringMidRef.current) ringMidRef.current.rotation.y -= dt * 0.2;
-    if (ringOuterRef.current) ringOuterRef.current.rotation.x += dt * 0.14;
-    if (orbitalRef.current) orbitalRef.current.rotation.z -= dt * 0.1;
+    if (ringInnerRef.current) ringInnerRef.current.rotation.z = Math.sin(cycle) * 0.34;
+    if (ringMidRef.current) ringMidRef.current.rotation.y = Math.cos(cycle * 0.84) * 0.28;
+    if (ringOuterRef.current) ringOuterRef.current.rotation.x = Math.sin(cycle * 0.62) * 0.2;
+    if (orbitalRef.current) orbitalRef.current.rotation.z = Math.cos(cycle * 0.7) * 0.34;
 
     if (coreGroupRef.current) {
-      coreGroupRef.current.position.y = 0.52 + Math.sin(t * 0.72) * 0.08;
+      coreGroupRef.current.position.y = 0.52 + Math.sin(cycle) * 0.1;
     }
 
     // Dual-beat cardiac pulse making the Core heart the brightest Hero focal element
@@ -172,9 +176,9 @@ export default function ChapterArrival({
           <mesh ref={heartHaloRef} renderOrder={3} material={auraMaterial}>
             <sphereGeometry args={[1.22, 18, 18]} />
           </mesh>
-          <pointLight position={[0, 0.1, 1.35]} color="#68d6ff" intensity={12} distance={11} decay={2} />
-          <pointLight position={[0, 0.1, -1.2]} color="#42b6ff" intensity={7} distance={9} decay={2} />
-          <pointLight position={[0.4, 2.2, 2.8]} color="#cbe4ff" intensity={4.8} distance={14} decay={2} />
+          <pointLight position={[0, 0.1, 1.35]} color={CHAPTER_PALETTE.arrival.accent} intensity={12} distance={11} decay={2} />
+          <pointLight position={[0, 0.1, -1.2]} color={CHAPTER_PALETTE.arrival.accent} intensity={7} distance={9} decay={2} />
+          <pointLight position={[0.4, 2.2, 2.8]} color={CHAPTER_PALETTE.arrival.rim} intensity={4.8} distance={14} decay={2} />
         </group>
 
         <group position={[0, -0.45, 0]}>

@@ -1,7 +1,9 @@
 import { projects, type Project } from "./projects";
 import { skillCategories } from "./skills";
 import { badges } from "./badges";
+import { achievements } from "./achievements";
 import { experience } from "./experience";
+import { CHAPTER_PALETTE } from "./chapterPalette";
 
 export type MachineArchetype =
   | "vault-forge"
@@ -25,73 +27,73 @@ export const PROJECT_MACHINES: Record<string, ProjectMachineSpec> = {
   "gvc-agro": {
     archetype: "vault-forge",
     propKind: "ledger-cylinder",
-    accentHex: "#4ea8ff",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 0.0,
   },
   "tradiq-zium-growthos": {
     archetype: "neural-core",
     propKind: "prism-triad",
-    accentHex: "#7bc8ff",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 1.1,
   },
   "school-finder": {
     archetype: "assembly-arm",
     propKind: "map-pin-ring",
-    accentHex: "#9fc4ec",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 2.2,
   },
   "tzit-education-erp-lms": {
     archetype: "vault-forge",
     propKind: "archive-plinths",
-    accentHex: "#3d88f2",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 3.3,
   },
   "selva-nadhanam": {
     archetype: "drone-swarm",
     propKind: "sos-mast",
-    accentHex: "#89d2ff",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 0.7,
   },
   karuppu: {
     archetype: "neural-core",
     propKind: "task-orbit",
-    accentHex: "#469dff",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 1.9,
   },
   "tradiq-zium": {
     archetype: "assembly-arm",
     propKind: "brand-pylon",
-    accentHex: "#cbd8eb",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 2.9,
   },
   "aurelia-coffee": {
     archetype: "assembly-arm",
     propKind: "glass-panels",
-    accentHex: "#66b4ff",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 4.1,
   },
   acceseries: {
     archetype: "signal-conveyor",
     propKind: "stock-shuttle",
-    accentHex: "#92cffc",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 1.4,
   },
   "buyme-supermarket": {
     archetype: "drone-swarm",
     propKind: "dispatch-cube",
-    accentHex: "#3c8dff",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 2.6,
   },
   cakebloom: {
     archetype: "signal-conveyor",
     propKind: "tiered-pedestal",
-    accentHex: "#b4dcff",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 3.8,
   },
   "lanka-mushroom": {
     archetype: "assembly-arm",
     propKind: "showcase-plates",
-    accentHex: "#5aaeff",
+    accentHex: CHAPTER_PALETTE.foundry.accent,
     posePhase: 5.0,
   },
 };
@@ -101,7 +103,7 @@ export function getProjectMachine(project: Project): ProjectMachineSpec {
     PROJECT_MACHINES[project.id] ?? {
       archetype: "vault-forge",
       propKind: "ledger-cylinder",
-      accentHex: "#4ea8ff",
+      accentHex: CHAPTER_PALETTE.foundry.accent,
       posePhase: 0,
     }
   );
@@ -113,6 +115,7 @@ export type ChapterId =
   | "projects"
   | "skills"
   | "badges"
+  | "achievements"
   | "experience"
   | "contact";
 
@@ -139,6 +142,7 @@ export const CHAPTER_ORDER: { id: ChapterId; sectionId: string }[] = [
   { id: "projects", sectionId: "projects" },
   { id: "skills", sectionId: "skills" },
   { id: "badges", sectionId: "badges" },
+  { id: "achievements", sectionId: "achievements" },
   { id: "experience", sectionId: "experience" },
   { id: "contact", sectionId: "contact" },
 ];
@@ -159,9 +163,9 @@ export function buildAllStations(): StationMeta[] {
     landscapePos: [0.35, 0.75, 11.4],
     landscapeLook: [-1.55, 0.35, 0],
     landscapeFov: 45,
-    portraitPos: [0, 0.95, 10.6],
-    portraitLook: [0, -2.05, 0],
-    portraitFov: 52,
+    portraitPos: [0, 1.1, 13.6],
+    portraitLook: [0, -2.8, 0],
+    portraitFov: 74,
     fogColor: "#030714",
     fogDensity: 0.023,
   });
@@ -181,8 +185,8 @@ export function buildAllStations(): StationMeta[] {
       landscapeLook: [side * 1.4, 1.15, z - 2.2],
       landscapeFov: 45,
       portraitPos: [side * 0.25, 1.35, z + 5.0],
-      portraitLook: [side * 2.15, -1.25, z - 2.2],
-      portraitFov: 54,
+      portraitLook: [side * 2.15, -0.8, z - 2.2],
+      portraitFov: 66,
       fogColor: "#040917",
       fogDensity: 0.022,
     });
@@ -202,9 +206,9 @@ export function buildAllStations(): StationMeta[] {
       landscapePos: [side * -1.6, 1.45, z + 4.3],
       landscapeLook: [side * 2.55, 0.95, z],
       landscapeFov: 46,
-      portraitPos: [side * 0.6, 1.4, z + 5.4],
-      portraitLook: [side * 2.85, -1.1, z],
-      portraitFov: 54,
+      portraitPos: [side * 1.55, 1.8, z + 5.6],
+      portraitLook: [side * 3.15, 0.0, z - 0.3],
+      portraitFov: 58,
       fogColor: "#030816",
       fogDensity: 0.02,
     });
@@ -225,9 +229,9 @@ export function buildAllStations(): StationMeta[] {
       landscapePos: [cx * 0.9 + 0.4, 2.05, cz + 7.2],
       landscapeLook: [cx * 0.35 + 1.4, 1.05, cz - 0.8],
       landscapeFov: 46,
-      portraitPos: [cx * 0.5, 1.95, cz + 6.8],
-      portraitLook: [cx * 0.55, -0.85, cz - 0.5],
-      portraitFov: 54,
+      portraitPos: [0, 2.2, cz + 6.6],
+      portraitLook: [0, 0.2, cz - 0.5],
+      portraitFov: 62,
       fogColor: "#040c1f",
       fogDensity: 0.018,
     });
@@ -247,17 +251,40 @@ export function buildAllStations(): StationMeta[] {
       landscapePos: [side * -0.95, 1.25, z + 3.8],
       landscapeLook: [side * 2.1, 1.05, z],
       landscapeFov: 45,
-      portraitPos: [side * 0.45, 1.25, z + 4.3],
-      portraitLook: [side * 2.2, -0.85, z],
-      portraitFov: 54,
+      portraitPos: [side * 1.5, 2.0, z + 4.5],
+      portraitLook: [side * 3.0, -0.8, z - 0.2],
+      portraitFov: 52,
       fogColor: "#040918",
       fogDensity: 0.02,
     });
   });
 
-  // 5. The Long Bridge (1 station per experience item in experience.ts, ~75svh)
+  // 4C. Achievements (one station per certificate, ~75svh)
+  achievements.forEach((achievement, i) => {
+    const z = -134 - i * 4.5;
+    const side = i % 2 === 0 ? -1 : 1;
+    const lookX = side * 1.2;
+    list.push({
+      id: `achievement-${achievement.id}`,
+      chapterId: "achievements",
+      sectionId: "achievements",
+      indexInChapter: i,
+      totalInChapter: achievements.length,
+      holdSvh: 75,
+      landscapePos: [lookX, 1.45, z + 6.0],
+      landscapeLook: [lookX, 1.0, z],
+      landscapeFov: 46,
+      portraitPos: [0, 1.85, z + 5.6],
+      portraitLook: [0, 0.1, z],
+      portraitFov: 72,
+      fogColor: "#040a18",
+      fogDensity: 0.019,
+    });
+  });
+
+  // 5. The Long Bridge (shifted beyond the Achievements stations)
   experience.forEach((exp, i) => {
-    const z = -137 - i * 5.2;
+    const z = -152 - i * 5.2;
     const side = i % 2 === 0 ? -1 : 1;
     list.push({
       id: `span-${exp.id}`,
@@ -269,15 +296,15 @@ export function buildAllStations(): StationMeta[] {
       landscapePos: [side * -0.7, 1.65, z + 5.0],
       landscapeLook: [side * 0.65, 1.55, z - 6.0],
       landscapeFov: 46,
-      portraitPos: [side * 0.25, 1.45, z + 5.2],
-      portraitLook: [side * 1.15, -1.05, z - 3.5],
-      portraitFov: 54,
+      portraitPos: [side * 1.65, 2.4, z + 8.0],
+      portraitLook: [side * 2.1, 0.0, z - 2.5],
+      portraitFov: 56,
       fogColor: "#030713",
       fogDensity: 0.016,
     });
   });
 
-  // 6. The Signal Tower (Contact + Footer, ~100svh)
+  // 6. The Signal Tower (Contact + Footer, shifted with the Long Bridge)
   // Desktop puts form on left & Tower + Beam on right; Phone puts Tower + Beam in top 40%
   list.push({
     id: "signal-tower",
@@ -286,12 +313,12 @@ export function buildAllStations(): StationMeta[] {
     indexInChapter: 0,
     totalInChapter: 1,
     holdSvh: 100,
-    landscapePos: [-4.2, 2.55, -147.2],
-    landscapeLook: [-3.9, 4.45, -165.0],
-    landscapeFov: 48,
-    portraitPos: [0, 3.15, -138.2],
-    portraitLook: [0, -1.8, -165.0],
-    portraitFov: 56,
+    landscapePos: [-4.2, 12.0, -163.5],
+    landscapeLook: [-3.9, 6.1, -180.0],
+    landscapeFov: 72,
+    portraitPos: [0, 12.0, -153.5],
+    portraitLook: [0, -2.45, -180.0],
+    portraitFov: 84,
     fogColor: "#030611",
     fogDensity: 0.013,
   });

@@ -4,6 +4,7 @@ import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei"
 import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { CHAPTER_ORDER, CITADEL_STATIONS } from "../../../data/stations";
+import { CHAPTER_PALETTE, SECTION_PALETTE } from "../../../data/chapterPalette";
 import {
   reportPerformanceDecline,
   reportPerformanceIncline,
@@ -21,6 +22,7 @@ import {
   type BundleId,
 } from "./citadelBundles";
 import { SignalTowerBeam } from "./SignalTowerBeam";
+import ChapterAchievements from "./ChapterAchievements";
 import {
   AnnexGreyboxFallback,
   ArchiveGreyboxFallback,
@@ -37,7 +39,7 @@ const ChapterGarden = lazy(() => import("./ChapterGarden"));
 const ChapterAnnex = lazy(() => import("./ChapterAnnex"));
 const ChapterBridgeTower = lazy(() => import("./ChapterBridgeTower"));
 
-const DOWNRANGE_GATE_ZS = [-30.5, -86.5, -108.5, -133.5, -154.5];
+const DOWNRANGE_GATE_ZS = [-30.5, -86.5, -108.5, -127.5, -141.5, -166.5];
 
 declare global {
   interface Window {
@@ -116,6 +118,7 @@ export default function CitadelScene({
     const found = CHAPTER_ORDER.findIndex((c) => c.id === stationSnap.chapterId);
     return found >= 0 ? found : 0;
   }, [stationSnap.chapterId]);
+  const activePalette = SECTION_PALETTE[stationSnap.chapterId];
 
   const prevChapterRef = useRef(activeChapterIdx);
   useEffect(() => {
@@ -146,22 +149,33 @@ export default function CitadelScene({
     }
     return active;
   }, [activeChapterIdx, twoBundleWindow]);
+  const renderedBundles = useMemo(() => {
+    return mountedSet;
+  }, [mountedSet]);
 
-  // Preload next chapter bundle ahead of camera; dispose stale bundles 2+ behind (1+ on phone/LOW)
+  // Keep the mobile chapter window warm so reversing direction does not reload models.
   const prevMountedRef = useRef<Set<BundleId>>(new Set());
   useEffect(() => {
-    const nextBundle = CITADEL_BUNDLES.find((b) => b.minChapter === activeChapterIdx + 1);
+    const nextBundle = CITADEL_BUNDLES.find((b) => b.minChapter > activeChapterIdx);
     if (nextBundle) {
       preloadBundle(nextBundle.id, getBundleLod(nextBundle.id, heroLod, chapterLod));
     }
+    const previousBundle = [...CITADEL_BUNDLES]
+      .reverse()
+      .find((b) => b.maxChapter < activeChapterIdx);
+    if (previousBundle) {
+      preloadBundle(previousBundle.id, getBundleLod(previousBundle.id, heroLod, chapterLod));
+    }
 
-    for (const b of CITADEL_BUNDLES) {
-      if (shouldDisposeBundle(b, activeChapterIdx, twoBundleWindow) && prevMountedRef.current.has(b.id)) {
-        clearBundleCache(b.id, getBundleLod(b.id, heroLod, chapterLod));
+    if (!isMobile) {
+      for (const b of CITADEL_BUNDLES) {
+        if (shouldDisposeBundle(b, activeChapterIdx, twoBundleWindow) && prevMountedRef.current.has(b.id)) {
+          clearBundleCache(b.id, getBundleLod(b.id, heroLod, chapterLod));
+        }
       }
     }
     prevMountedRef.current = new Set(mountedSet);
-  }, [activeChapterIdx, heroLod, chapterLod, twoBundleWindow, mountedSet]);
+  }, [activeChapterIdx, heroLod, chapterLod, twoBundleWindow, isMobile, mountedSet]);
 
   const fogRef = useRef<THREE.FogExp2>(null);
   const splines = useMemo(() => buildCitadelSplines(isPortrait), [isPortrait]);
@@ -183,6 +197,17 @@ export default function CitadelScene({
   }, [gl]);
 
   useFrame((_, delta) => {
+    const currentStationIndex = citadelState.activeStationIndex;
+    if (currentStationIndex !== stationSnap.index) {
+      const currentStation = CITADEL_STATIONS[currentStationIndex] ?? CITADEL_STATIONS[0];
+      setStationSnap({
+        index: currentStationIndex,
+        id: currentStation.id,
+        chapterId: currentStation.chapterId,
+        indexInChapter: currentStation.indexInChapter,
+      });
+    }
+
     const acc = fpsAccRef.current;
     acc.frames += 1;
     acc.elapsed += Math.max(0.001, delta);
@@ -198,13 +223,13 @@ export default function CitadelScene({
         frameMs,
         camZ: Math.round(camera.position.z * 10) / 10,
         activeChapterIdx,
-        activeStationId: stationSnap.id,
+        activeStationId: CITADEL_STATIONS[citadelState.activeStationIndex]?.id ?? stationSnap.id,
         lod: chapterLod,
         tier: spec.tier,
         heroLod,
         chapterLod,
         dprCap: spec.dprCap,
-        mountedBundles: mountedSet,
+        mountedBundles: renderedBundles,
       };
     }
     gl.info.reset();
@@ -247,12 +272,13 @@ export default function CitadelScene({
       colorA.set(st.fogColor);
       colorB.set(nextSt.fogColor);
       fogRef.current.color.copy(colorA).lerp(colorB, 0.25);
-      const targetDensity = spec.reducedEffects ? st.fogDensity * 0.85 : st.fogDensity;
+      const targetDensity =
+        st.fogDensity * (isPortrait ? 0.68 : 1) * (spec.reducedEffects ? 0.85 : 1);
       fogRef.current.density = THREE.MathUtils.lerp(fogRef.current.density, targetDensity, damp);
     }
   });
 
-  const has = (id: BundleId) => mountedSet.includes(id);
+  const has = (id: BundleId) => renderedBundles.includes(id);
 
   return (
     <>
@@ -269,7 +295,7 @@ export default function CitadelScene({
       )}
 
       {/* Shared static IBL environment (frames=1 = zero per-frame draw calls, keeps silver highlights crisp on LOW) */}
-      <Environment resolution={spec.tier === "high" ? 64 : spec.tier === "medium" ? 32 : 24} frames={1}>
+      <Environment resolution={spec.tier === "high" ? 64 : spec.tier === "medium" ? 32 : spec.tier === "low" ? 16 : 16} frames={1}>
         <Lightformer form="rect" intensity={2.2} color="#dcebff" scale={[14, 4, 1]} position={[0, 10, 4]} rotation={[Math.PI / 2, 0, 0]} />
         <Lightformer form="rect" intensity={1.9} color="#9fd0ff" scale={[4, 12, 1]} position={[8, 4, 2]} rotation={[0, -Math.PI / 3, 0]} />
         <Lightformer form="rect" intensity={2.1} color="#3b8eff" scale={[4, 12, 1]} position={[-8, 4, -6]} rotation={[0, Math.PI / 2.5, 0]} />
@@ -277,7 +303,8 @@ export default function CitadelScene({
 
       <ambientLight intensity={spec.reducedEffects ? 0.52 : 0.44} color="#86aae0" />
       <directionalLight position={[7, 14, 9]} intensity={1.6} color="#e6f1ff" />
-      <directionalLight position={[-8, 8, -40]} intensity={1.25} color="#4ea8ff" />
+      <directionalLight position={[-8, 8, -40]} intensity={0.9} color={activePalette.accent} />
+      <directionalLight position={[-7, 6, 6]} intensity={0.72} color={activePalette.rim} />
 
       {/* Down-range transition gate silhouettes merged/instanced cleanly across chapters */}
       {DOWNRANGE_GATE_ZS.map((gz, gIdx) => {
@@ -287,15 +314,15 @@ export default function CitadelScene({
           <group key={gz} position={[0, 0, gz]} visible={visibleGate}>
             <mesh position={[-3.4, 2.2, 0]}>
               <boxGeometry args={[0.8, 6.2, 1.1]} />
-              <meshStandardMaterial color="#0b1222" metalness={0.78} roughness={0.34} />
+              <meshStandardMaterial color="#1b2940" metalness={0.32} roughness={0.54} />
             </mesh>
             <mesh position={[3.4, 2.2, 0]}>
               <boxGeometry args={[0.8, 6.2, 1.1]} />
-              <meshStandardMaterial color="#0b1222" metalness={0.78} roughness={0.34} />
+              <meshStandardMaterial color="#1b2940" metalness={0.32} roughness={0.54} />
             </mesh>
             <mesh position={[0, 5.1, 0]}>
               <boxGeometry args={[8.2, 0.85, 1.25]} />
-              <meshStandardMaterial color="#14223d" metalness={0.82} roughness={0.3} />
+              <meshStandardMaterial color="#2a3a56" metalness={0.3} roughness={0.56} />
             </mesh>
             <mesh position={[0, 4.64, 0.56]}>
               <boxGeometry args={[5.8, 0.06, 0.06]} />
@@ -307,11 +334,12 @@ export default function CitadelScene({
 
       {/* Persistent Signal Tower horizon beam visible from Chapter 1 onward */}
       <SignalTowerBeam
-        position={[0, 38, -165]}
+        position={[0, 38, -180]}
         height={74}
         bottomRadius={0.96}
         topRadius={0.22}
-        intensity={activeChapterIdx === 0 ? 0.56 : activeChapterIdx >= 5 ? 0.88 : 0.46}
+        intensity={activeChapterIdx === 0 ? 0.56 : activeChapterIdx >= 6 ? 0.88 : 0.46}
+        accentColor={CHAPTER_PALETTE.bridgeTower.accent}
         reducedMotion={reducedMotion}
       />
 
@@ -386,7 +414,16 @@ export default function CitadelScene({
         </Suspense>
       )}
 
-      {/* Chapter 5 & 6: Long Bridge + Signal Tower (HIGH GLBs in HIGH & MEDIUM) */}
+      {activeChapterIdx === 5 && (
+        <ChapterAchievements
+          activeChapterIdx={activeChapterIdx}
+          activeStationInChapter={stationSnap.indexInChapter}
+          isPortrait={isPortrait}
+          reducedMotion={reducedMotion}
+        />
+      )}
+
+      {/* Chapter 6 & 7: Long Bridge + Signal Tower (HIGH GLBs in HIGH & MEDIUM) */}
       {has("bridge-tower") && (
         <Suspense fallback={<BridgeTowerGreyboxFallback />}>
           <DemandFrameBump />

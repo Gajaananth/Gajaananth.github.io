@@ -15,6 +15,7 @@ import { useReducedMotion } from "../hooks/useReducedMotion";
 import {
   reportWebGLContextLost,
   reportWebGLContextRestored,
+  noteScrollActivity,
   useQualityTier,
 } from "../lib/qualityTier";
 import {
@@ -25,6 +26,11 @@ import {
 } from "../components/3d/citadel/citadelSpline";
 import CitadelGreyboxScene from "../components/3d/citadel/CitadelGreyboxScene";
 import FallbackStillsBackdrop from "./FallbackStillsBackdrop";
+import {
+  CITADEL_BUNDLES,
+  getBundleLod,
+  preloadBundle,
+} from "../components/3d/citadel/citadelBundles";
 
 const CitadelScene = lazy(() => import("../components/3d/citadel/CitadelScene"));
 
@@ -64,6 +70,17 @@ export default function GlobalCanvas() {
     typeof document !== "undefined" ? (document.getElementById("root") ?? document.body) : undefined,
   );
 
+  useEffect(() => {
+    CITADEL_BUNDLES.forEach((bundle) => {
+      if (bundle.maxChapter <= 1) {
+        preloadBundle(
+          bundle.id,
+          getBundleLod(bundle.id, spec.heroLod, spec.chapterLod),
+        );
+      }
+    });
+  }, [spec.heroLod, spec.chapterLod]);
+
   const triggerChapterCrossfade = useCallback(() => {
     setCrossfading(true);
     window.setTimeout(() => setCrossfading(false), 320);
@@ -89,6 +106,7 @@ export default function GlobalCanvas() {
     };
 
     const onScroll = () => {
+      noteScrollActivity();
       if (!raf) raf = window.requestAnimationFrame(syncScroll);
     };
     const onVisibility = () => setTabHidden(document.visibilityState === "hidden");
@@ -124,7 +142,8 @@ export default function GlobalCanvas() {
   }, []);
 
   const showFallbackOnly = tier === "fallback" || repeatedContextLoss;
-  const cap30Fps = tier === "low" && lowStruggling && !reducedMotion;
+  const cap30Fps =
+    tier === "low" && (isMobile || lowStruggling) && !reducedMotion;
   const frameloop: "always" | "demand" | "never" =
     tabHidden || !canvasInView || contextLost
       ? "never"

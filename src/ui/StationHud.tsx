@@ -11,7 +11,10 @@ export default function StationHud() {
   };
 
   return (
-    <aside className="station-hud" aria-label="Page actions">
+    <aside
+      className={`station-hud ${station.chapterId === "contact" ? "station-hud-contact" : ""}`}
+      aria-label="Page actions"
+    >
       <button
         type="button"
         className="station-scroll-top"

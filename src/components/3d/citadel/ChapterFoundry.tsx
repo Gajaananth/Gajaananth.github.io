@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { CHAPTER_PALETTE } from "../../../data/chapterPalette";
 import { projects } from "../../../data/projects";
 import { getProjectMachine, type ProjectMachineSpec } from "../../../data/stations";
 import {
@@ -15,6 +16,19 @@ import {
 } from "./citadelBundles";
 import { HiddenGlyphMesh } from "./HiddenGlyphMesh";
 import { InstancedPrimitives, type InstanceTransform } from "./InstancedPrimitives";
+import { getArmWorkPose } from "./armWorkCycle";
+
+const ROTATION_CYCLE = (Math.PI * 2) / 6;
+
+function findPayloadSocket(root: THREE.Object3D): THREE.Object3D | null {
+  let exact: THREE.Object3D | null = null;
+  let numbered: THREE.Object3D | null = null;
+  root.traverse((node) => {
+    if (node.name === "Socket_Payload") exact ??= node;
+    else if (/^Socket_Payload(?:\.?\d+)$/.test(node.name)) numbered ??= node;
+  });
+  return exact ?? numbered;
+}
 
 const PROP_NODE_BY_KIND: Record<string, string> = {
   "ledger-cylinder": "Prop_LedgerCylinders",
@@ -49,6 +63,7 @@ interface FoundryVaultUnitProps {
   active: boolean;
   reducedMotion: boolean;
   isLow: boolean;
+  activeChapterIdx: number;
 }
 
 function FoundryVaultUnit({
@@ -61,6 +76,7 @@ function FoundryVaultUnit({
   active,
   reducedMotion,
   isLow,
+  activeChapterIdx,
 }: FoundryVaultUnitProps) {
   const [hovered, setHovered] = useState(false);
   const [tapped, setTapped] = useState(false);
@@ -84,9 +100,9 @@ function FoundryVaultUnit({
   const emissiveMatsRef = useRef<THREE.MeshStandardMaterial[]>([]);
 
   const { vaultGroup } = useMemo(() => {
-    const bay = buildMergedSubmeshGroup(bayTemplate);
-    const machine = cloneSubtreeUnique(machineTemplate);
-    const prop = buildMergedSubmeshGroup(propTemplate);
+    const bay = buildMergedSubmeshGroup(bayTemplate, spec.accentHex);
+    const machine = cloneSubtreeUnique(machineTemplate, spec.accentHex);
+    const prop = buildMergedSubmeshGroup(propTemplate, spec.accentHex);
 
     const machineSocket = bay.getObjectByName("Socket_Machine");
     if (machineSocket) {
@@ -95,8 +111,7 @@ function FoundryVaultUnit({
       bay.add(machine);
     }
 
-    const payloadSocket =
-      machine.getObjectByName("Socket_Payload") ?? bay.getObjectByName("Socket_Payload");
+    const payloadSocket = findPayloadSocket(machine) ?? findPayloadSocket(bay);
     if (payloadSocket) {
       prop.position.set(0, 0.04, 0);
       prop.scale.setScalar(spec.archetype === "assembly-arm" ? 0.72 : 0.92);
@@ -108,7 +123,6 @@ function FoundryVaultUnit({
     armBaseRef.current = machine.getObjectByName("Joint_Base") ?? null;
     armShoulderRef.current = machine.getObjectByName("Joint_Shoulder") ?? null;
     armElbowRef.current = machine.getObjectByName("Joint_Elbow") ?? null;
-
     vfOuterRef.current = machine.getObjectByName("VaultForge_Ring_Outer") ?? null;
     vfInnerRef.current = machine.getObjectByName("VaultForge_Ring_Inner") ?? null;
 
@@ -159,44 +173,86 @@ function FoundryVaultUnit({
     });
   }, [isLow]);
 
-  useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.05);
+  useFrame((state) => {
     const t = state.clock.getElapsedTime() + spec.posePhase;
+    const onScreen =
+      activeChapterIdx >= 1 &&
+      activeChapterIdx <= 3 &&
+      state.camera.position.z < -8 &&
+      Math.abs(state.camera.position.z - z) < 14;
+    const armPose = spec.archetype === "assembly-arm" ? getArmWorkPose(t) : null;
+    if (!onScreen) return;
+
     const targetEmissive = woke ? 2.4 : 0.75;
 
     for (const m of emissiveMatsRef.current) {
-      m.emissiveIntensity = THREE.MathUtils.lerp(m.emissiveIntensity, targetEmissive, 0.12);
+      m.emissiveIntensity = reducedMotion
+        ? targetEmissive
+        : THREE.MathUtils.lerp(m.emissiveIntensity, targetEmissive, 0.12);
     }
 
     if (reducedMotion) return;
-    const speed = woke ? 1.25 : 0.5;
+    const cycle = t * ROTATION_CYCLE;
 
     if (spec.archetype === "assembly-arm") {
-      // Clamped joint limits keep shoulder/elbow hydraulic pistons aligned in sleeves
-      if (armBaseRef.current) armBaseRef.current.rotation.y = Math.sin(t * 0.65 * speed) * 0.52;
-      if (armShoulderRef.current) armShoulderRef.current.rotation.x = 0.28 + Math.sin(t * 0.85 * speed) * 0.14;
-      if (armElbowRef.current) armElbowRef.current.rotation.x = -0.88 + Math.cos(t * 0.95 * speed) * 0.18;
+      if (armPose && armBaseRef.current) armBaseRef.current.rotation.y = armPose.baseYaw;
+      if (armPose && armShoulderRef.current) armShoulderRef.current.rotation.x = armPose.shoulder;
+      if (armPose && armElbowRef.current) armElbowRef.current.rotation.x = armPose.elbow;
+      if (armPose && payloadAnchorRef.current) payloadAnchorRef.current.position.y = armPose.payloadY;
     } else if (spec.archetype === "vault-forge") {
-      if (vfOuterRef.current) vfOuterRef.current.rotation.y += dt * 0.55 * speed;
-      if (vfInnerRef.current) vfInnerRef.current.rotation.z -= dt * 0.72 * speed;
+      if (vfOuterRef.current) vfOuterRef.current.rotation.y = cycle;
+      if (vfOuterRef.current) {
+        vfOuterRef.current.rotation.x = Math.sin(cycle * 0.72) * 0.18;
+        vfOuterRef.current.position.y = Math.sin(cycle * 1.35) * 0.07;
+      }
+      if (vfInnerRef.current) vfInnerRef.current.rotation.z = -cycle * 1.12;
+      if (vfInnerRef.current) {
+        vfInnerRef.current.rotation.x = Math.cos(cycle * 0.84) * 0.22;
+        vfInnerRef.current.position.y = Math.cos(cycle * 1.2) * 0.06;
+      }
     } else if (spec.archetype === "neural-core") {
-      if (ncRingARef.current) ncRingARef.current.rotation.z += dt * 0.55 * speed;
-      if (ncRingBRef.current) ncRingBRef.current.rotation.y -= dt * 0.42 * speed;
-      if (ncRingCRef.current) ncRingCRef.current.rotation.x += dt * 0.34 * speed;
-      if (ncPrismRef.current) ncPrismRef.current.rotation.y += dt * 0.8 * speed;
+      if (ncRingARef.current) ncRingARef.current.rotation.z = cycle;
+      if (ncRingARef.current) {
+        ncRingARef.current.rotation.x = Math.sin(cycle * 0.68) * 0.22;
+        ncRingARef.current.position.y = Math.sin(cycle * 1.2) * 0.08;
+      }
+      if (ncRingBRef.current) ncRingBRef.current.rotation.y = -cycle * 0.72;
+      if (ncRingBRef.current) {
+        ncRingBRef.current.rotation.x = Math.cos(cycle * 0.74) * 0.24;
+        ncRingBRef.current.position.x = Math.cos(cycle * 0.62) * 0.12;
+        ncRingBRef.current.position.z = Math.sin(cycle * 0.62) * 0.12;
+      }
+      if (ncRingCRef.current) ncRingCRef.current.rotation.x = cycle * 0.58;
+      if (ncRingCRef.current) {
+        ncRingCRef.current.rotation.z = Math.sin(cycle * 0.9) * 0.24;
+        const pulse = 1 + Math.sin(cycle * 1.4) * 0.07;
+        ncRingCRef.current.scale.setScalar(pulse);
+      }
+      if (ncPrismRef.current) ncPrismRef.current.rotation.y = cycle * 1.2;
+      if (ncPrismRef.current) {
+        ncPrismRef.current.rotation.x = Math.sin(cycle * 0.82) * 0.18;
+        ncPrismRef.current.position.y = 0.08 + Math.sin(cycle * 1.25) * 0.08;
+      }
     } else if (spec.archetype === "drone-swarm") {
       if (droneClusterRef.current) {
-        droneClusterRef.current.rotation.y += dt * 0.65 * speed;
-        droneClusterRef.current.position.y = 1.35 + Math.sin(t * 1.6) * 0.14;
+        droneClusterRef.current.rotation.y = cycle;
+        droneClusterRef.current.position.x = Math.cos(cycle * 0.7) * 0.32;
+        droneClusterRef.current.position.y = 1.35 + Math.sin(cycle) * 0.22;
+        droneClusterRef.current.position.z = -0.15 + Math.sin(cycle * 0.7) * 0.32;
+        const pulse = 1 + Math.sin(cycle * 1.3) * 0.06;
+        droneClusterRef.current.scale.setScalar(pulse);
       }
     } else if (spec.archetype === "signal-conveyor") {
       if (shuttleRef.current) {
-        shuttleRef.current.position.x = Math.sin(t * 1.15 * speed) * 0.62;
+        shuttleRef.current.position.x = Math.sin(cycle) * 0.72;
+        shuttleRef.current.position.y = Math.sin(cycle * 1.7) * 0.12;
+        shuttleRef.current.position.z = Math.cos(cycle * 0.85) * 0.18;
+        shuttleRef.current.rotation.z = Math.sin(cycle * 0.9) * 0.16;
       }
     }
 
     if (payloadAnchorRef.current && spec.archetype !== "assembly-arm" && spec.archetype !== "signal-conveyor") {
-      payloadAnchorRef.current.rotation.y += dt * 0.45 * speed;
+      payloadAnchorRef.current.rotation.y = cycle;
     }
   });
 
@@ -279,8 +335,8 @@ export default function ChapterFoundry({
 
     return {
       bayObj: bay,
-      gantryBatches: mergePlacedObjects(gantryPlacements),
-      dronePrims: drone ? extractAssetPrimitives(drone) : [],
+      gantryBatches: mergePlacedObjects(gantryPlacements, CHAPTER_PALETTE.foundry.accent),
+      dronePrims: drone ? extractAssetPrimitives(drone, CHAPTER_PALETTE.foundry.accent) : [],
       machinesByKey: machines,
       propsByKey: propsMap,
     };
@@ -312,19 +368,19 @@ export default function ChapterFoundry({
       <group position={[0, 0, -58]}>
         <mesh position={[0, -0.75, 0]}>
           <boxGeometry args={[10.8, 0.35, 56]} />
-          <meshStandardMaterial color="#070c18" metalness={0.78} roughness={0.38} />
+          <meshStandardMaterial color="#1b2940" metalness={0.3} roughness={0.56} />
         </mesh>
         <mesh position={[-5.45, 2.4, 0]}>
           <boxGeometry args={[0.45, 6.4, 56]} />
-          <meshStandardMaterial color="#091020" metalness={0.72} roughness={0.44} />
+          <meshStandardMaterial color="#202f49" metalness={0.28} roughness={0.58} />
         </mesh>
         <mesh position={[5.45, 2.4, 0]}>
           <boxGeometry args={[0.45, 6.4, 56]} />
-          <meshStandardMaterial color="#091020" metalness={0.72} roughness={0.44} />
+          <meshStandardMaterial color="#202f49" metalness={0.28} roughness={0.58} />
         </mesh>
         <mesh position={[0, 5.75, 0]}>
           <boxGeometry args={[11.4, 0.4, 56]} />
-          <meshStandardMaterial color="#0a1326" metalness={0.75} roughness={0.4} />
+          <meshStandardMaterial color="#2a3a56" metalness={0.3} roughness={0.56} />
         </mesh>
       </group>
 
@@ -365,6 +421,7 @@ export default function ChapterFoundry({
               active={activeStationId === `vault-${proj.id}`}
               reducedMotion={reducedMotion}
               isLow={compactInstances}
+              activeChapterIdx={activeChapterIdx}
             />
           );
         })}

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { CHAPTER_PALETTE } from "../../../data/chapterPalette";
 import { skillCategories } from "../../../data/skills";
 import {
   cloneSubtreeUnique,
@@ -11,6 +12,21 @@ import {
 } from "./citadelBundles";
 import { HiddenGlyphMesh } from "./HiddenGlyphMesh";
 import { InstancedPrimitives, type InstanceTransform } from "./InstancedPrimitives";
+import { getArmWorkPose, type ArmWorkPose } from "./armWorkCycle";
+
+const ROTATION_CYCLE = (Math.PI * 2) / 6;
+const GARDEN_TURN: ArmWorkPose = { baseYaw: -0.45, shoulder: 0.52, elbow: -1.18, payloadY: 0.04 };
+const GARDEN_REACH: ArmWorkPose = { baseYaw: -0.45, shoulder: 0.66, elbow: -1.36, payloadY: 0.04 };
+const GARDEN_GRIP: ArmWorkPose = { baseYaw: -0.45, shoulder: 0.62, elbow: -1.26, payloadY: 0 };
+const GARDEN_LIFT: ArmWorkPose = { baseYaw: -0.45, shoulder: 0.38, elbow: -1.0, payloadY: 0.14 };
+const GARDEN_PLACE: ArmWorkPose = { baseYaw: 0.45, shoulder: 0.64, elbow: -1.34, payloadY: 0.04 };
+const GARDEN_ARM_WORK_POSES: readonly ArmWorkPose[] = [
+  GARDEN_TURN,
+  GARDEN_REACH,
+  GARDEN_GRIP,
+  GARDEN_LIFT,
+  GARDEN_PLACE,
+];
 
 const FILAMENT_PULSE_VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -23,11 +39,12 @@ const FILAMENT_PULSE_VERTEX = /* glsl */ `
 
 const FILAMENT_PULSE_FRAGMENT = /* glsl */ `
   uniform float uTime;
+  uniform vec3 uAccent;
   varying vec2 vUv;
   void main() {
     float wave = 0.5 + 0.5 * sin(vUv.y * 14.0 - uTime * 4.2);
     float pulse = pow(wave, 2.4);
-    vec3 col = mix(vec3(0.12, 0.45, 0.96), vec3(0.55, 0.90, 1.0), pulse);
+    vec3 col = mix(uAccent * 0.55, vec3(0.78, 1.0, 0.88), pulse);
     float alpha = 0.42 + pulse * 0.58;
     gl_FragColor = vec4(col * alpha, alpha);
   }
@@ -55,11 +72,15 @@ export default function ChapterGarden({
   const groupRef = useRef<THREE.Group>(null);
 
   const droneRef = useRef<THREE.Group>(null);
+  const activeClusterRingRef = useRef<THREE.Mesh>(null);
   const armBaseRef = useRef<THREE.Object3D | null>(null);
   const armShoulderRef = useRef<THREE.Object3D | null>(null);
   const armElbowRef = useRef<THREE.Object3D | null>(null);
   const pulseMeshRef = useRef<THREE.InstancedMesh>(null);
-  const [pulseUniforms] = useState(() => ({ uTime: { value: 0 } }));
+  const [pulseUniforms] = useState(() => ({
+    uTime: { value: 0 },
+    uAccent: { value: new THREE.Color(CHAPTER_PALETTE.garden.accent) },
+  }));
 
   const { nodePrims, filamentPrims, junctionPrims, droneScene, armScene } = useMemo(() => {
     const s = gltf.scene;
@@ -69,16 +90,17 @@ export default function ChapterGarden({
     const drone = s.getObjectByName("Garden_PatrolDrone");
     const arm = s.getObjectByName("Garden_TendingArm");
 
-    const clonedDrone = drone ? cloneSubtreeUnique(drone) : new THREE.Group();
-    const clonedArm = arm ? cloneSubtreeUnique(arm) : new THREE.Group();
+    const accent = CHAPTER_PALETTE.garden.accent;
+    const clonedDrone = drone ? cloneSubtreeUnique(drone, accent) : new THREE.Group();
+    const clonedArm = arm ? cloneSubtreeUnique(arm, accent) : new THREE.Group();
     armBaseRef.current = clonedArm.getObjectByName("Joint_Base") ?? null;
     armShoulderRef.current = clonedArm.getObjectByName("Joint_Shoulder") ?? null;
     armElbowRef.current = clonedArm.getObjectByName("Joint_Elbow") ?? null;
 
     return {
-      nodePrims: node ? extractAssetPrimitives(node) : [],
-      filamentPrims: fil ? extractAssetPrimitives(fil) : [],
-      junctionPrims: junc ? extractAssetPrimitives(junc) : [],
+      nodePrims: node ? extractAssetPrimitives(node, accent) : [],
+      filamentPrims: fil ? extractAssetPrimitives(fil, accent) : [],
+      junctionPrims: junc ? extractAssetPrimitives(junc, accent) : [],
       droneScene: clonedDrone,
       armScene: clonedArm,
     };
@@ -193,33 +215,39 @@ export default function ChapterGarden({
     ? Math.max(0, Math.min(skillCategories.length - 1, activeStationInChapter))
     : 0;
   const activeClusterPos = clusterPoints[targetCategoryIdx] ?? new THREE.Vector3(0, 1.1, -97);
-  const activeCatColor = skillCategories[targetCategoryIdx]?.color ?? "#4ea8ff";
-
   useFrame((state) => {
+    const chapterVisible = activeChapterIdx >= 2 && activeChapterIdx <= 4;
     if (groupRef.current) {
-      groupRef.current.visible = activeChapterIdx >= 2 && activeChapterIdx <= 4;
+      groupRef.current.visible = chapterVisible;
     }
+    const onScreen = chapterVisible && Math.abs(state.camera.position.z + 97) < 25;
+    if (!onScreen || reducedMotion) return;
+
     const t = state.clock.getElapsedTime();
-    if (!reducedMotion && activeChapterIdx >= 2 && activeChapterIdx <= 4) {
-      pulseUniforms.uTime.value = t;
-      if (droneRef.current) {
-        const px = Math.sin(t * 0.72) * 3.1;
-        const py = 2.35 + Math.sin(t * 1.45) * 0.25;
-        const pz = -97 + Math.cos(t * 0.72) * 2.9;
-        droneRef.current.position.set(px, py, pz);
-        droneRef.current.rotation.y = t * 0.72 + Math.PI * 0.5;
-        droneRef.current.rotation.z = Math.sin(t * 1.45) * 0.1;
-      }
-      if (armBaseRef.current) {
-        const desired = -0.7 + Math.sin(t * 0.5) * 0.28 + targetCategoryIdx * 0.22;
-        armBaseRef.current.rotation.y = THREE.MathUtils.lerp(
-          armBaseRef.current.rotation.y,
-          desired,
-          0.06,
-        );
-      }
-      if (armShoulderRef.current) armShoulderRef.current.rotation.x = 0.52 + Math.sin(t * 0.85) * 0.14;
-      if (armElbowRef.current) armElbowRef.current.rotation.x = -1.18 + Math.cos(t * 0.9) * 0.18;
+    const cycle = t * ROTATION_CYCLE;
+    pulseUniforms.uTime.value = t;
+    if (droneRef.current) {
+      const px = Math.sin(cycle) * 3.1;
+      const py = 2.35 + Math.sin(cycle * 2) * 0.28;
+      const pz = -97 + Math.cos(cycle) * 2.9;
+      droneRef.current.position.set(px, py, pz);
+      droneRef.current.rotation.y = cycle + Math.PI * 0.5;
+      droneRef.current.rotation.z = Math.sin(cycle * 2) * 0.14;
+    }
+    const armPose = getArmWorkPose(t, targetCategoryIdx * 0.6, GARDEN_ARM_WORK_POSES);
+    if (armBaseRef.current) {
+      armBaseRef.current.rotation.y = THREE.MathUtils.clamp(
+        armPose.baseYaw + targetCategoryIdx * 0.04,
+        -0.58,
+        0.58,
+      );
+    }
+    if (armShoulderRef.current) armShoulderRef.current.rotation.x = armPose.shoulder;
+    if (armElbowRef.current) armElbowRef.current.rotation.x = armPose.elbow;
+    if (activeClusterRingRef.current) {
+      const pulse = 1 + Math.sin(cycle) * 0.1;
+      activeClusterRingRef.current.scale.setScalar(pulse);
+      activeClusterRingRef.current.rotation.z = cycle;
     }
   });
 
@@ -228,7 +256,7 @@ export default function ChapterGarden({
       {/* Subtle Garden Floor Platform */}
       <mesh position={[0, -0.85, -97]}>
         <cylinderGeometry args={[6.2, 6.8, 0.35, compactInstances ? 16 : 32]} />
-        <meshStandardMaterial color="#070d1b" metalness={0.78} roughness={0.36} />
+        <meshStandardMaterial color="#1b2b3c" metalness={0.3} roughness={0.56} />
       </mesh>
 
       {/* Instanced Dense Neural Clusters, Junctions & Silver Filaments */}
@@ -259,7 +287,7 @@ export default function ChapterGarden({
         <primitive object={armScene} />
       </group>
       {/* Secondary wrist fill light on Tending Arm */}
-      <pointLight position={[-2.95, 1.1, -96.9]} color="#9ad2ff" intensity={1.9} distance={5.5} decay={2} />
+      <pointLight position={[-2.95, 1.1, -96.9]} color={CHAPTER_PALETTE.garden.rim} intensity={1.9} distance={5.5} decay={2} />
 
       {/* Hidden Garden Glyph */}
       <HiddenGlyphMesh
@@ -279,11 +307,27 @@ export default function ChapterGarden({
       {/* Active Category Cluster Highlight Light */}
       <pointLight
         position={[activeClusterPos.x, activeClusterPos.y + 1.15, activeClusterPos.z + 0.8]}
-        color={activeCatColor}
+        color={CHAPTER_PALETTE.garden.accent}
         intensity={5.4}
         distance={11}
         decay={2}
       />
+      {!reducedMotion && (
+        <mesh
+          ref={activeClusterRingRef}
+          position={[activeClusterPos.x, activeClusterPos.y, activeClusterPos.z]}
+          rotation={[Math.PI / 2, 0, 0]}
+        >
+          <torusGeometry args={[0.95, 0.018, 8, 40]} />
+          <meshBasicMaterial
+            color={CHAPTER_PALETTE.garden.accent}
+            transparent
+            opacity={0.72}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
     </group>
   );
 }

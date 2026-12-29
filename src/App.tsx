@@ -12,6 +12,7 @@ import Experience from "./sections/Experience";
 import Projects from "./sections/Projects";
 import Skills from "./sections/Skills";
 import Badges from "./sections/Badges";
+import Achievements from "./sections/Achievements";
 import Contact from "./sections/Contact";
 import Footer from "./sections/Footer";
 import { useReducedMotion } from "./hooks/useReducedMotion";
@@ -41,6 +42,7 @@ export default function App() {
         <Skills />
         <SectionSpacer />
         <Badges />
+        <Achievements />
         <SectionSpacer />
         <Experience />
         <SectionSpacer />

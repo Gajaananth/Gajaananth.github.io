@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { badges } from "../../../data/badges";
+import { CHAPTER_PALETTE } from "../../../data/chapterPalette";
 import {
   cloneSubtreeUnique,
   disposeObject3D,
@@ -18,6 +19,7 @@ interface SealLockInstanceProps {
   sealCrestTemplate: THREE.Object3D;
   active: boolean;
   reducedMotion: boolean;
+  chapterVisible: boolean;
 }
 
 function SealLockOverlay({
@@ -28,6 +30,7 @@ function SealLockOverlay({
   sealCrestTemplate,
   active,
   reducedMotion,
+  chapterVisible,
 }: SealLockInstanceProps) {
   const [hovered, setHovered] = useState(false);
   const [tapped, setTapped] = useState(false);
@@ -42,10 +45,11 @@ function SealLockOverlay({
   const crestMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
 
   const { barL, barR, ring, crest } = useMemo(() => {
-    const l = cloneSubtreeUnique(lockBarLTemplate);
-    const r = cloneSubtreeUnique(lockBarRTemplate);
-    const rg = cloneSubtreeUnique(sealRingTemplate);
-    const cr = cloneSubtreeUnique(sealCrestTemplate);
+    const accent = CHAPTER_PALETTE.credentials.accent;
+    const l = cloneSubtreeUnique(lockBarLTemplate, accent);
+    const r = cloneSubtreeUnique(lockBarRTemplate, accent);
+    const rg = cloneSubtreeUnique(sealRingTemplate, accent);
+    const cr = cloneSubtreeUnique(sealCrestTemplate, accent);
 
     crestMatRef.current = null;
     cr.traverse((ch) => {
@@ -68,9 +72,12 @@ function SealLockOverlay({
     };
   }, [barL, barR, ring, crest]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
+    const onScreen = chapterVisible && Math.abs(state.camera.position.z - z) < 16;
+    if (!onScreen) return;
+
     const dt = Math.min(delta, 0.05);
-    const targetShift = unlocked ? 0.16 : 0.0;
+    const targetShift = unlocked ? 0.3 : 0.0;
     const damp = reducedMotion ? 1 : 1 - Math.exp(-9 * dt);
 
     if (barLRef.current) {
@@ -80,14 +87,16 @@ function SealLockOverlay({
       barRRef.current.position.x = THREE.MathUtils.lerp(barRRef.current.position.x, targetShift, damp);
     }
     if (ringRef.current && !reducedMotion && unlocked) {
-      ringRef.current.rotation.z += dt * 0.85;
+      ringRef.current.rotation.z += dt * ((Math.PI * 2) / 6);
     }
     if (crestMatRef.current) {
-      crestMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(
-        crestMatRef.current.emissiveIntensity,
-        unlocked ? 2.8 : 0.65,
-        0.12,
-      );
+      const crestPulse = !reducedMotion && unlocked
+        ? 0.24 * Math.sin(state.clock.getElapsedTime() * ((Math.PI * 2) / 6))
+        : 0;
+      const targetIntensity = unlocked ? 2.8 + crestPulse : 0.65;
+      crestMatRef.current.emissiveIntensity = reducedMotion
+        ? targetIntensity
+        : THREE.MathUtils.lerp(crestMatRef.current.emissiveIntensity, targetIntensity, 0.12);
     }
   });
 
@@ -114,7 +123,7 @@ function SealLockOverlay({
       {active && (
         <pointLight
           position={[0, 1.55, 1.3]}
-          color="#5ec0ff"
+          color={CHAPTER_PALETTE.credentials.accent}
           intensity={5.2}
           distance={7.5}
           decay={2}
@@ -162,7 +171,7 @@ export default function ChapterAnnex({
     }
 
     return {
-      mergedHousings: mergePlacedObjects(placements),
+      mergedHousings: mergePlacedObjects(placements, CHAPTER_PALETTE.credentials.accent),
       barLTpl: s.getObjectByName("Alcove_LockBar_L"),
       barRTpl: s.getObjectByName("Alcove_LockBar_R"),
       ringTpl: s.getObjectByName("Alcove_SealRing"),
@@ -188,6 +197,7 @@ export default function ChapterAnnex({
       : activeChapterIdx > 4
         ? badges.length - 1
         : Math.max(0, Math.min(badges.length - 1, activeStationInChapter));
+  const chapterVisible = activeChapterIdx >= 3 && activeChapterIdx <= 5;
 
   return (
     <group ref={groupRef}>
@@ -195,19 +205,19 @@ export default function ChapterAnnex({
       <group position={[0, 0, -121]}>
         <mesh position={[0, -0.75, 0]}>
           <boxGeometry args={[8.0, 0.3, 25]} />
-          <meshStandardMaterial color="#070c18" metalness={0.78} roughness={0.38} />
+          <meshStandardMaterial color="#1b2940" metalness={0.3} roughness={0.56} />
         </mesh>
         <mesh position={[-3.95, 1.9, 0]}>
           <boxGeometry args={[0.4, 5.4, 25]} />
-          <meshStandardMaterial color="#091020" metalness={0.72} roughness={0.44} />
+          <meshStandardMaterial color="#202f49" metalness={0.28} roughness={0.58} />
         </mesh>
         <mesh position={[3.95, 1.9, 0]}>
           <boxGeometry args={[0.4, 5.4, 25]} />
-          <meshStandardMaterial color="#091020" metalness={0.72} roughness={0.44} />
+          <meshStandardMaterial color="#202f49" metalness={0.28} roughness={0.58} />
         </mesh>
         <mesh position={[0, 4.7, 0]}>
           <boxGeometry args={[8.4, 0.4, 25]} />
-          <meshStandardMaterial color="#0a1326" metalness={0.75} roughness={0.4} />
+          <meshStandardMaterial color="#2a3a56" metalness={0.3} roughness={0.56} />
         </mesh>
       </group>
 
@@ -234,6 +244,7 @@ export default function ChapterAnnex({
               sealCrestTemplate={crestTpl}
               active={activeStationId === `seal-${badge.id}`}
               reducedMotion={reducedMotion}
+              chapterVisible={chapterVisible}
             />
           );
         })}
