@@ -417,7 +417,7 @@ export default function CitadelScene({
       {activeChapterIdx === 5 && (
         <ChapterAchievements
           activeChapterIdx={activeChapterIdx}
-          activeStationInChapter={stationSnap.indexInChapter}
+          activeStationId={stationSnap.id}
           isPortrait={isPortrait}
           reducedMotion={reducedMotion}
         />

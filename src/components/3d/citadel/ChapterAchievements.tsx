@@ -312,19 +312,25 @@ function AchievementModel({
 
 interface ChapterAchievementsProps {
   activeChapterIdx: number;
-  activeStationInChapter: number;
+  activeStationId: string;
   isPortrait: boolean;
   reducedMotion: boolean;
 }
 
 export default function ChapterAchievements({
   activeChapterIdx,
-  activeStationInChapter,
+  activeStationId,
   isPortrait,
   reducedMotion,
 }: ChapterAchievementsProps) {
   const chapterActive = activeChapterIdx === 5;
   const models: AchievementKind[] = ["trophy", "agent-core", "builder-fan"];
+  const stationIds = [
+    "achievement-google-cloud-ai-builder-cup-2026",
+    "achievement-hackerrank-orchestrate-2026",
+    "achievement-google-gen-ai-apac-builder-2026",
+  ];
+  const activeModelIndex = stationIds.indexOf(activeStationId);
 
   return (
     <group>
@@ -334,7 +340,7 @@ export default function ChapterAchievements({
           index={index}
           x={isPortrait ? (index - 1) * 0.45 : (index % 2 === 0 ? -2.2 : 2.2)}
           kind={kind}
-          active={chapterActive && activeStationInChapter === index}
+          active={chapterActive && activeModelIndex === index}
           chapterActive={chapterActive}
           reducedMotion={reducedMotion}
         />
