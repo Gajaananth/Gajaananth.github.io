@@ -226,9 +226,9 @@ export default function Achievements() {
   const activeIdx =
     stationAchievementIdx >= 0
       ? stationAchievementIdx
-      : station.chapterId === "achievements"
-        ? 0
-        : achievements.length - 1;
+      : station.chapterId === "experience" || station.chapterId === "contact"
+        ? achievements.length - 1
+        : 0;
   const activeAchievement = achievements[activeIdx];
 
   return (
