@@ -295,7 +295,7 @@ export default function CitadelScene({
       )}
 
       {/* Shared static IBL environment (frames=1 = zero per-frame draw calls, keeps silver highlights crisp on LOW) */}
-      <Environment resolution={spec.tier === "high" ? 64 : spec.tier === "medium" ? 32 : spec.tier === "low" ? 16 : 16} frames={1}>
+      <Environment resolution={spec.tier === "high" ? 64 : spec.tier === "medium" ? 32 : spec.tier === "low" ? 32 : 16} frames={1}>
         <Lightformer form="rect" intensity={2.2} color="#dcebff" scale={[14, 4, 1]} position={[0, 10, 4]} rotation={[Math.PI / 2, 0, 0]} />
         <Lightformer form="rect" intensity={1.9} color="#9fd0ff" scale={[4, 12, 1]} position={[8, 4, 2]} rotation={[0, -Math.PI / 3, 0]} />
         <Lightformer form="rect" intensity={2.1} color="#3b8eff" scale={[4, 12, 1]} position={[-8, 4, -6]} rotation={[0, Math.PI / 2.5, 0]} />

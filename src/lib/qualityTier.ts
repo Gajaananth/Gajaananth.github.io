@@ -401,18 +401,18 @@ export function getTierSpec(tier: QualityTier, dprScale = 1): TierSpec {
     };
   }
   if (tier === "low") {
-    const cap = 0.75;
+    const cap = 1;
     return {
       tier,
       heroLod: "low",
       chapterLod: "low",
       dprCap: cap,
-      effectiveDpr: [0.75, 0.75],
+      effectiveDpr: [1, 1],
       postprocessing: "none",
       reducedInstances: true,
       reducedEffects: true,
       maxBundles: 2,
-      antialias: false,
+      antialias: true,
     };
   }
   return {
