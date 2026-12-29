@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { citadelState } from "../components/3d/citadel/citadelSpline";
+import type { MouseEvent as ReactMouseEvent } from "react";
+import { achievements } from "../data/achievements";
+import { CITADEL_STATIONS } from "../data/stations";
+import {
+  citadelState,
+  setActiveStation,
+} from "../components/3d/citadel/citadelSpline";
 
 const LINKS = [
   { id: "hero", label: "Home" },
@@ -51,9 +57,29 @@ export default function Navbar() {
     if (!pastHero) setOpen(false);
   }, [pastHero]);
 
-  const handleAnchorClick = () => {
+  const handleAnchorClick = (
+    event: ReactMouseEvent<HTMLAnchorElement>,
+    id: string,
+  ) => {
     setOpen(false);
     citadelState.flyBoostUntil = performance.now() + 1200;
+    if (id !== "achievements") return;
+
+    event.preventDefault();
+    const el = document.getElementById("achievements");
+    if (!el) return;
+    const stage = el.querySelector<HTMLElement>(".station-sticky-stage");
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    const scrollableHeight =
+      el.offsetHeight - (stage?.offsetHeight ?? window.innerHeight * 0.35);
+    const slice = scrollableHeight / achievements.length;
+    const target = top + slice * 0.5;
+    const firstAchievementIndex = CITADEL_STATIONS.findIndex(
+      (station) => station.id === "achievement-google-cloud-ai-builder-cup-2026",
+    );
+    if (firstAchievementIndex >= 0) setActiveStation(firstAchievementIndex);
+    window.scrollTo({ top: target, behavior: "instant" });
+    window.history.pushState(null, "", "#achievements");
   };
 
   return (
@@ -64,18 +90,18 @@ export default function Navbar() {
       inert={!pastHero}
     >
       <div className="navbar-inner">
-        <a href="#hero" className="navbar-mark" onClick={handleAnchorClick}>GN</a>
+        <a href="#hero" className="navbar-mark" onClick={(event) => handleAnchorClick(event, "hero")}>GN</a>
         <button className="navbar-toggle" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? "✕" : "☰"}
         </button>
         <div className={`navbar-links ${open ? "open" : ""}`}>
           {LINKS.map((l) => (
-            <a key={l.id} href={`#${l.id}`} className={active === l.id ? "active" : ""} onClick={handleAnchorClick}>
+            <a key={l.id} href={`#${l.id}`} className={active === l.id ? "active" : ""} onClick={(event) => handleAnchorClick(event, l.id)}>
               {l.label}
             </a>
           ))}
         </div>
-        <a href="#contact" className="primary-button navbar-cta" onClick={handleAnchorClick}>Let's Connect</a>
+        <a href="#contact" className="primary-button navbar-cta" onClick={(event) => handleAnchorClick(event, "contact")}>Let's Connect</a>
       </div>
     </nav>
   );
